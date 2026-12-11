@@ -215,7 +215,7 @@ jobs:
 
       - name: Build F-Droid release APKs
         working-directory: ${{ steps.project.outputs.project_dir }}
-        run: ./gradlew :app:assembleFdroidRelease --no-daemon --no-build-cache --stacktrace
+        run: bash ./gradlew :app:assembleFdroidRelease --no-daemon --no-build-cache --stacktrace
 
       - name: Verify HEV Root and VPN libraries in release APKs
         working-directory: ${{ steps.project.outputs.project_dir }}
