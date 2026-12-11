@@ -249,6 +249,7 @@
     <string name="server_lab_request_host_h2">هاست H2</string>
     <string name="server_lab_request_host_quic">QUIC امنیت</string>
     <string name="server_lab_request_host_grpc">gRPC Authority</string>
+    <string name="server_lab_request_host_masque">هاست MASQUE</string>
     <string name="server_lab_path">مسیر</string>
     <string name="server_lab_path_ws">مسیر WS</string>
     <string name="server_lab_path_httpupgrade">مسیر HTTPUpgrade</string>
@@ -257,6 +258,7 @@
     <string name="server_lab_path_quic">کلید QUIC</string>
     <string name="server_lab_path_kcp">KCP سید</string>
     <string name="server_lab_path_grpc">gRPC نام سرویس</string>
+    <string name="server_lab_path_masque">مسیر MASQUE</string>
     <string name="server_lab_stream_security" translatable="false">TLS</string>
     <string name="server_lab_stream_fingerprint">اثرانگشت</string>
     <string name="server_lab_stream_alpn" translatable="false">ALPN</string>
@@ -279,6 +281,10 @@
     <string name="server_lab_secret_key">کلید خصوصی</string>
     <string name="server_lab_reserved">Reserved (اختیاری، جدا شده با کاما)</string>
     <string name="server_lab_local_address">آدرس محلی (IPv4/IPv6 اختیاری، جدا شده با کاما)</string>
+    <string name="server_lab_local_address_hint">اگر خالی باشد، به‌طور پیش‌فرض از %1$s استفاده می‌شود. آدرس‌های IPv6 فقط زمانی استفاده می‌شوند که IPv6 فعال باشد.</string>
+    <string name="server_lab_masque_warp_settings">WARP</string>
+    <string name="server_lab_masque_warp_private_key">کلید خصوصی WARP</string>
+    <string name="server_lab_masque_warp_public_key">کلید عمومی WARP</string>
     <string name="server_lab_local_mtu">MTU (اختیاری، پیش‌فرض 1420)</string>
     <string name="server_lab_remote_dns">remoteDNS (اختیاری، آدرس‌های IPv4/IPv6 جدا شده با کاما)</string>
     <string name="server_lab_remote_dns_hint">اگر خالی باشد، به‌طور پیش‌فرض از %1$s استفاده می‌شود. آدرس‌های IPv6 فقط زمانی استفاده می‌شوند که IPv6 فعال باشد.</string>
@@ -949,4 +955,22 @@
     <string name="pingng_msp_isp_search">جست‌وجوی ISP</string>
     <string name="pingng_msp_isp_no_matches">ISP مطابق پیدا نشد.</string>
     <string name="pingng_msp_bottom_scanning">اسکن MSP: %1$d از %2$d · یافته‌شده %3$d</string>
+    <string name="title_settings_dns_group">تنظیمات DNS</string>
+    <string name="title_settings_local_proxy_group">پراکسی محلی و اشتراک‌گذاری</string>
+    <string name="title_settings_http_proxy_group">پراکسی HTTP بالادستی</string>
+    <string name="title_settings_routing_group">شبکه و مسیریابی</string>
+    <string name="title_settings_diagnostics_group">آزمایش اتصال و عیب‌یابی</string>
+    <string name="pingng_import_masque">MASQUE استاندارد</string>
+    <string name="pingng_import_custom_outbound">Outbound سفارشی JSON</string>
+    <string name="pingng_global_hop_interval">بازه سراسری پرش پورت Hysteria2</string>
+    <string name="pingng_sync_xdrive_service">سرویس XDrive</string>
+    <string name="pingng_sync_xdrive_secrets">کلیدهای XDrive</string>
+    <string name="pingng_sync_xdrive_extra">JSON اضافی XDrive</string>
+    <string name="pingng_sync_gecko_obfs">نوع مبهم‌سازی</string>
+    <string name="pingng_sync_gecko_min">حداقل اندازه بسته</string>
+    <string name="pingng_sync_gecko_max">حداکثر اندازه بسته</string>
+    <string name="pingng_sync_dns_validate">اعتبارسنجی منطقه DNS</string>
+    <string name="pingng_sync_dns_parallel">درخواست‌های موازی DNS</string>
+    <string name="pingng_sync_dns_stale">استفاده از حافظه موقت DNS منقضی‌شده</string>
+    <string name="pingng_update_sub_more">به‌روزرسانی پیشرفته اشتراک‌ها</string>
 </resources>

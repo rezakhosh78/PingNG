@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AAR_SHA256=c5837bd50a048b5527d096faf88cbbca3db17048cfb7cc8eb3c05160a9815bd5"
+set "AAR_SHA256=d99f5180b88eab44f1e34b2d68176715b3f774d28e753d04628d49ad7e30faf7"
 
 set "AAR_VALID="
 if exist "app\libs\libv2ray.aar" (

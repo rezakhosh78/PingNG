@@ -433,6 +433,11 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                 )
             }
 
+            if (state.network == NetworkType.XDRIVE.type) {
+                FormTextField(stringResource(R.string.pingng_sync_xdrive_service), state.xdriveService, { state.xdriveService = it })
+                FormTextField(stringResource(R.string.pingng_sync_xdrive_secrets), state.xdriveSecrets, { state.xdriveSecrets = it })
+                FormTextField(stringResource(R.string.pingng_sync_xdrive_extra), state.xdriveExtra, { state.xdriveExtra = it })
+            }
             if (state.network == NetworkType.XHTTP.type) {
                 FormTextField(
                     stringResource(R.string.server_lab_xhttp_extra),
@@ -546,16 +551,22 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         state: ServerUiState,
         options: FieldOptions,
         scope: CoroutineScope,
-        buildProfileItem: () -> ProfileItem
+        buildProfileItem: () -> ProfileItem,
+        showSecuritySelector: Boolean = true,
+        showFingerprint: Boolean = true,
+        showAllowInsecure: Boolean = true,
+        showEchConfigList: Boolean = true
     ) {
         val context = LocalContext.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FormDropdownField(
-                stringResource(R.string.server_lab_stream_security),
-                state.streamSecurity,
-                options.streamSecurityOptions,
-                { state.streamSecurity = it }
-            )
+            if (showSecuritySelector) {
+                FormDropdownField(
+                    stringResource(R.string.server_lab_stream_security),
+                    state.streamSecurity,
+                    options.streamSecurityOptions,
+                    { state.streamSecurity = it }
+                )
+            }
 
             if (state.streamSecurity.isBlank()) {
                 return@Column
@@ -566,19 +577,23 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                 state.sni,
                 { state.sni = it }
             )
-            FormDropdownField(
-                stringResource(R.string.server_lab_stream_fingerprint),
-                state.fingerPrint,
-                options.uTlsOptions,
-                { state.fingerPrint = it }
-            )
+            if (showFingerprint) {
+                FormDropdownField(
+                    stringResource(R.string.server_lab_stream_fingerprint),
+                    state.fingerPrint,
+                    options.uTlsOptions,
+                    { state.fingerPrint = it }
+                )
+            }
 
             if (state.streamSecurity == TLS) {
-                SettingsSwitchItem(
-                    title = stringResource(R.string.server_lab_allow_insecure),
-                    checked = state.allowInsecure,
-                    onCheckedChange = { state.allowInsecure = it }
-                )
+                if (showAllowInsecure) {
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.server_lab_allow_insecure),
+                        checked = state.allowInsecure,
+                        onCheckedChange = { state.allowInsecure = it }
+                    )
+                }
                 FormDropdownField(
                     stringResource(R.string.server_lab_stream_alpn),
                     state.alpn,
@@ -590,11 +605,13 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                     state.cipherSuites,
                     { state.cipherSuites = it }
                 )
-                FormTextField(
-                    stringResource(R.string.server_lab_ech_config_list),
-                    state.echConfigList,
-                    { state.echConfigList = it }
-                )
+                if (showEchConfigList) {
+                    FormTextField(
+                        stringResource(R.string.server_lab_ech_config_list),
+                        state.echConfigList,
+                        { state.echConfigList = it }
+                    )
+                }
                 FormTextField(
                     stringResource(R.string.server_lab_verify_peer_cert_by_name),
                     state.verifyPeerCertByName,

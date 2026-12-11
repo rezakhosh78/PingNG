@@ -43,8 +43,9 @@ open class FmtBase {
      * @return a map of query parameters
      */
     fun getQueryParam(uri: URI): Map<String, String> {
-        return uri.rawQuery.split("&")
-            .associate { it.split("=").let { (k, v) -> k to Utils.decodeURIComponent(v) } }
+        return uri.rawQuery.orEmpty().split("&")
+            .filter { it.contains("=") }
+            .associate { it.split("=", limit = 2).let { (k, v) -> k to Utils.decodeURIComponent(v) } }
     }
 
     /**
@@ -69,6 +70,12 @@ open class FmtBase {
         config.authority = queryParam["authority"]
         config.xhttpMode = queryParam["mode"]
         config.xhttpExtra = queryParam["extra"]
+        if (config.network == NetworkType.XDRIVE.type) {
+            config.xdriveService = queryParam["service"]
+            config.xdriveSecrets = queryParam["secrets"]
+            config.xdriveExtra = queryParam["extra"]
+            config.path = queryParam["remoteFolder"] ?: config.path
+        }
         config.finalMask = queryParam["fm"]
         getDesyncFromQuery(config, queryParam)
 
@@ -153,6 +160,13 @@ open class FmtBase {
                 config.path?.nullIfBlank()?.let { dicQuery["path"] = it }
                 config.xhttpMode?.nullIfBlank()?.let { dicQuery["mode"] = it }
                 config.xhttpExtra?.nullIfBlank()?.let { dicQuery["extra"] = it }
+            }
+
+            NetworkType.XDRIVE -> {
+                config.xdriveService?.nullIfBlank()?.let { dicQuery["service"] = it }
+                config.xdriveSecrets?.nullIfBlank()?.let { dicQuery["secrets"] = it }
+                config.path?.nullIfBlank()?.let { dicQuery["remoteFolder"] = it }
+                config.xdriveExtra?.nullIfBlank()?.let { dicQuery["extra"] = it }
             }
 
             NetworkType.HTTP, NetworkType.H2 -> {

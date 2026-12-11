@@ -12,6 +12,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dns
 import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -338,6 +339,7 @@ object HttpUtil {
         var currentUrl = request.url
         var redirects = 0
         val maxRedirects = 3
+        val origin = request.url?.toHttpUrlOrNull() ?: throw IOException("Invalid subscription URL")
 
         while (redirects++ < maxRedirects) {
             if (currentUrl == null) continue
@@ -353,15 +355,14 @@ object HttpUtil {
                 .header("User-agent", finalUserAgent)
                 .header("Connection", "close")
 
-            applyEmbeddedBasicAuthHeader(currentUrl, requestBuilder)
-
-
-            val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
-            for ((key, value) in headersMap) {
-                LogUtil.d(AppConfig.TAG, "Adding custom header: $key = $value")
-                try {
-                    requestBuilder.header(key, value)
-                } catch (_: IllegalArgumentException) {
+            val target = currentUrl.toHttpUrlOrNull() ?: throw IOException("Invalid redirect URL")
+            if (target.scheme == origin.scheme && target.host == origin.host && target.port == origin.port) {
+                applyEmbeddedBasicAuthHeader(currentUrl, requestBuilder)
+                for ((key, value) in JsonUtil.parseHeadersToMap(request.requestHeaders)) {
+                    try {
+                        requestBuilder.header(key, value)
+                    } catch (_: IllegalArgumentException) {
+                    }
                 }
             }
 
@@ -376,10 +377,9 @@ object HttpUtil {
                         if (location.isNullOrEmpty()) {
                             throw IOException("Redirect location not found")
                         }
-                        currentUrl = resolveLocation(currentUrl, location)
-                        if (currentUrl.isNullOrEmpty()) {
-                            throw IOException("Failed to resolve redirect location")
-                        }
+                        val next = target.resolve(location) ?: throw IOException("Failed to resolve redirect location")
+                        if (target.isHttps && !next.isHttps) throw IOException("HTTPS to HTTP redirect is not allowed")
+                        currentUrl = next.toString()
                         continue
                     }
 

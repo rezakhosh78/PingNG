@@ -153,6 +153,14 @@ fun MainScreen(
             }
     }
 
+    LaunchedEffect(uiState.scrollAfterSort) {
+        if (uiState.scrollAfterSort > 0) {
+            val group = uiState.selectedGroupId
+            lazyGridStates[group]?.let { if (it.layoutInfo.totalItemsCount > 0) it.scrollToItem(0) }
+            lazyListStates[group]?.let { if (it.layoutInfo.totalItemsCount > 0) it.scrollToItem(0) }
+        }
+    }
+
     LaunchedEffect(uiState.locateTarget) {
         val target = uiState.locateTarget ?: return@LaunchedEffect
         if (target.groupIndex !in 0 until pagerState.pageCount) {
@@ -288,6 +296,7 @@ fun MainScreen(
                             MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
                             MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+                            MainMoreMenuAction.UpdateSubscriptionsMore -> onAction(MainAction.UpdateSubscriptionsMore)
                         }
                     }
                 )

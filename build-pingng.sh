@@ -5,7 +5,7 @@ project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$project_dir"
 
 aar_path="$project_dir/app/libs/libv2ray.aar"
-aar_sha256="c5837bd50a048b5527d096faf88cbbca3db17048cfb7cc8eb3c05160a9815bd5"
+aar_sha256="d99f5180b88eab44f1e34b2d68176715b3f774d28e753d04628d49ad7e30faf7"
 
 if [[ ! -s "$aar_path" ]] || ! unzip -tqq "$aar_path" >/dev/null 2>&1 \
     || [[ "$(sha256sum "$aar_path" | awk '{print $1}')" != "$aar_sha256" ]]; then

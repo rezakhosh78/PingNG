@@ -28,12 +28,13 @@ object WireguardFmt : FmtBase() {
         config.serverPort = uri.port.toString()
 
         config.secretKey = uri.userInfo.orEmpty()
-        config.localAddress = queryParam["address"] ?: AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
+        config.localAddress = queryParam["address"] ?: ""
         config.remoteDNS = queryParam["dns"] ?: ""
         config.publicKey = queryParam["publickey"].orEmpty()
         config.preSharedKey = queryParam["presharedkey"]?.nullIfBlank()
         config.mtu = Utils.parseInt(queryParam["mtu"] ?: AppConfig.WIREGUARD_LOCAL_MTU)
         config.reserved = queryParam["reserved"] ?: "0,0,0"
+        config.finalMask = queryParam["fm"]?.nullIfBlank()
 
         return config
     }
@@ -80,7 +81,7 @@ object WireguardFmt : FmtBase() {
 
         config.secretKey = interfaceParams["privatekey"].orEmpty()
         config.remarks = System.currentTimeMillis().toString()
-        config.localAddress = interfaceParams["address"] ?: AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
+        config.localAddress = interfaceParams["address"] ?: ""
         config.remoteDNS = interfaceParams["dns"] ?: ""
         config.mtu = Utils.parseInt(interfaceParams["mtu"] ?: AppConfig.WIREGUARD_LOCAL_MTU)
         config.publicKey = peerParams["publickey"].orEmpty()
@@ -90,6 +91,7 @@ object WireguardFmt : FmtBase() {
         config.server = endpointHost.orEmpty()
         config.serverPort = endpointPort.orEmpty()
         config.reserved = peerParams["reserved"] ?: "0,0,0"
+        config.finalMask = (peerParams["finalmask"] ?: peerParams["fm"] ?: interfaceParams["finalmask"] ?: interfaceParams["fm"])?.nullIfBlank()
 
         return config
     }
@@ -105,6 +107,7 @@ object WireguardFmt : FmtBase() {
         val dicQuery = HashMap<String, String>()
 
         dicQuery["publickey"] = config.publicKey.orEmpty()
+        config.finalMask?.nullIfBlank()?.let { dicQuery["fm"] = it }
         if (config.reserved != null) {
             dicQuery["reserved"] = config.reserved.removeWhiteSpace().orEmpty()
         }

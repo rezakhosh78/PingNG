@@ -173,7 +173,7 @@ class MspSettingsActivity : BaseComponentActivity() {
             if (addressToken != null) MspManager.queueAddressConnection(this, guid, addressToken)
             else MspManager.queueConnection(this, guid)
             startActivity(
-                Intent(this, MainActivity::class.java)
+                Intent(this, com.v2ray.ang.ui.tv.main.mainActivityClass(this))
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     .putExtra(MainActivity.EXTRA_MSP_CONNECT_GUID, guid),
             )

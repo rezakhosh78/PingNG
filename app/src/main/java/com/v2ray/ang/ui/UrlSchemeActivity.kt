@@ -19,6 +19,11 @@ import kotlinx.coroutines.withContext
 import java.net.URLDecoder
 
 class UrlSchemeActivity : BaseComponentActivity() {
+    private var importInProgress = false
+    private fun openMain() {
+        startActivity(Intent(this, com.v2ray.ang.ui.tv.main.mainActivityClass(this)).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,8 +60,7 @@ class UrlSchemeActivity : BaseComponentActivity() {
                 }
             }
 
-            startActivity(Intent(this, MainActivity::class.java))
-            finish()
+            if (!importInProgress) openMain()
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Error processing URL scheme", e)
         }
@@ -74,7 +78,7 @@ class UrlSchemeActivity : BaseComponentActivity() {
             LogUtil.i(AppConfig.TAG, uriString)
         }
 
-        var decodedUrl = URLDecoder.decode(uriString, "UTF-8")
+        var decodedUrl = uriString
         val uri = Uri.parse(decodedUrl)
         if (uri != null) {
             if (uri.fragment.isNullOrEmpty() && !fragment.isNullOrEmpty()) {
@@ -83,14 +87,16 @@ class UrlSchemeActivity : BaseComponentActivity() {
             if (!decodedUrl.trim().startsWith("PingNG-OpenVPN://", ignoreCase = true)) {
                 LogUtil.i(AppConfig.TAG, decodedUrl)
             }
+            importInProgress = true
             lifecycleScope.launch(Dispatchers.IO) {
-                val (count, countSub) = AngConfigManager.importBatchConfig(decodedUrl, "", false)
+                val (count, countSub) = AngConfigManager.importBatchConfig(decodedUrl, "", true)
                 withContext(Dispatchers.Main) {
                     if (count + countSub > 0) {
                         toast(R.string.import_subscription_success)
                     } else {
                         toast(R.string.import_subscription_failure)
                     }
+                    openMain()
                 }
             }
         }

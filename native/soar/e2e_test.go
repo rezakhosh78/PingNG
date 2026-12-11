@@ -791,7 +791,7 @@ func TestRelayClosesDestinationWhenStreamDies(t *testing.T) {
 	st := s.peerStream(0)
 	st.onData(0, nil, true) // the client half-closed at once
 	s.mu.Unlock()
-	go relay(&Conn{st: st}, up)
+	go relay(&Conn{st: st}, up, nil)
 	time.Sleep(100 * time.Millisecond)
 	s.mu.Lock()
 	st.abort(ErrStreamReset)

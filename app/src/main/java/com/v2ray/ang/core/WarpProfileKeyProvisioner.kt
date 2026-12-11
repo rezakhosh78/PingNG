@@ -174,7 +174,7 @@ object WarpProfileKeyProvisioner {
         parentGuid: String,
         parent: ProfileItem,
     ): List<Pair<String, ProfileItem>>? {
-        val remarks = parent.proxyChainProfiles.orEmpty().split(',')
+        val remarks = parent.chainMemberRemarks()
             .map(String::trim).filter(String::isNotBlank)
         if (remarks.size < 2) return null
 

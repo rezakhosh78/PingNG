@@ -68,7 +68,14 @@ class ServerUiState(
     authority: String = "",
     host: String = "",
     path: String = "",
+    headers: String = "",
     xhttpExtra: String = "",
+    xdriveService: String = "",
+    xdriveSecrets: String = "",
+    xdriveExtra: String = "",
+    obfs: String = "salamander",
+    minPacketSize: String = "512",
+    maxPacketSize: String = "1200",
     finalMask: String = "",
     seed: String = "",
     kcpMtu: String = "",
@@ -137,7 +144,14 @@ class ServerUiState(
     var authority by mutableStateOf(authority)
     var host by mutableStateOf(host)
     var path by mutableStateOf(path)
+    var headers by mutableStateOf(headers)
     var xhttpExtra by mutableStateOf(xhttpExtra)
+    var xdriveService by mutableStateOf(xdriveService)
+    var xdriveSecrets by mutableStateOf(xdriveSecrets)
+    var xdriveExtra by mutableStateOf(xdriveExtra)
+    var obfs by mutableStateOf(obfs)
+    var minPacketSize by mutableStateOf(minPacketSize)
+    var maxPacketSize by mutableStateOf(maxPacketSize)
     var finalMask by mutableStateOf(finalMask)
     var seed by mutableStateOf(seed)
     var kcpMtu by mutableStateOf(kcpMtu)
@@ -165,6 +179,7 @@ class ServerUiState(
         val isSocksOrHttp = configType == EConfigType.SOCKS || configType == EConfigType.HTTP
         val isWireguard = configType == EConfigType.WIREGUARD
         val isAmneziaWg = configType == EConfigType.AMNEZIAWG
+        val isMasque = configType == EConfigType.MASQUE
         val isHysteria2 = configType == EConfigType.HYSTERIA2
         val supportsDesync = configType == EConfigType.VMESS ||
             configType == EConfigType.VLESS ||
@@ -206,7 +221,7 @@ class ServerUiState(
             },
             flow = if (isVless) flow else null,
             username = if (isSocksOrHttp) username else null,
-            secretKey = if (isWireguard || isAmneziaWg) secretKey else null,
+            secretKey = if (isWireguard || isAmneziaWg || isMasque) secretKey else null,
             amneziawgConfig = if (isAmneziaWg) amneziawgConfig else null,
             autoScanEndpoint = if ((isAmneziaWg && initialConfig.description == AwgWarpConfig.DESCRIPTION) ||
                 WarpWireGuardConfig.isProfile(initialConfig)) {
@@ -222,16 +237,19 @@ class ServerUiState(
                 awgSkipAutoScanOnce
             } else null,
             publicKey = when {
-                isWireguard || isAmneziaWg -> publicKey
+                isWireguard || isAmneziaWg || isMasque -> publicKey
                 streamSecurity == REALITY -> publicKeyReality
                 else -> null
             },
             preSharedKey = if (isWireguard || isAmneziaWg) preSharedKey else null,
             reserved = if (isWireguard) reserved else null,
-            localAddress = if (isWireguard || isAmneziaWg) localAddress else null,
+            localAddress = if (isWireguard || isAmneziaWg || isMasque) localAddress else null,
             mtu = if (isWireguard || isAmneziaWg) mtu.toIntOrNull() else null,
-            remoteDNS = if (isWireguard) remoteDNS.nullIfBlank() else null,
+            remoteDNS = if (isWireguard || isMasque) remoteDNS.nullIfBlank() else null,
             obfsPassword = if (isHysteria2) obfsPassword else null,
+            obfs = if (isHysteria2) obfs else null,
+            minPacketSize = if (isHysteria2 && obfs == "gecko") minPacketSize else null,
+            maxPacketSize = if (isHysteria2 && obfs == "gecko") maxPacketSize else null,
             portHopping = if (isHysteria2) portHopping else null,
             portHoppingInterval = if (isHysteria2) portHoppingInterval else null,
             bandwidthDown = if (isHysteria2) bandwidthDown else null,
@@ -244,7 +262,11 @@ class ServerUiState(
             authority = authority.nullIfBlank(),
             host = host,
             path = path,
+            headers = if (isMasque) headers.nullIfBlank() else initialConfig.headers,
             xhttpExtra = xhttpExtra.nullIfBlank(),
+            xdriveService = xdriveService.nullIfBlank(),
+            xdriveSecrets = xdriveSecrets.nullIfBlank(),
+            xdriveExtra = xdriveExtra.nullIfBlank(),
             finalMask = finalMask.nullIfBlank(),
             seed = seed.nullIfBlank(),
             kcpMtu = kcpMtu.toIntOrNull(),
@@ -324,9 +346,9 @@ class ServerUiState(
                 publicKey = initialConfig.publicKey ?: "",
                 preSharedKey = initialConfig.preSharedKey ?: "",
                 reserved = initialConfig.reserved ?: "0,0,0",
-                localAddress = initialConfig.localAddress ?: WIREGUARD_LOCAL_ADDRESS_V4,
+                localAddress = initialConfig.localAddress ?: if (initialConfig.configType == EConfigType.MASQUE) "" else WIREGUARD_LOCAL_ADDRESS_V4,
                 mtu = initialConfig.mtu?.toString() ?: WIREGUARD_LOCAL_MTU,
-                remoteDNS = initialConfig.remoteDNS ?: WIREGUARD_LOCAL_REMOTE_DNS,
+                remoteDNS = initialConfig.remoteDNS ?: if (initialConfig.configType == EConfigType.MASQUE) "" else WIREGUARD_LOCAL_REMOTE_DNS,
                 obfsPassword = initialConfig.obfsPassword ?: "",
                 portHopping = initialConfig.portHopping ?: "",
                 portHoppingInterval = initialConfig.portHoppingInterval ?: "",
@@ -340,7 +362,14 @@ class ServerUiState(
                 authority = initialConfig.authority ?: "",
                 host = initialConfig.host ?: "",
                 path = initialConfig.path ?: "",
+                headers = initialConfig.headers ?: "",
                 xhttpExtra = initialConfig.xhttpExtra ?: "",
+                xdriveService = initialConfig.xdriveService.orEmpty(),
+                xdriveSecrets = initialConfig.xdriveSecrets.orEmpty(),
+                xdriveExtra = initialConfig.xdriveExtra.orEmpty(),
+                obfs = initialConfig.obfs ?: "salamander",
+                minPacketSize = initialConfig.minPacketSize ?: "512",
+                maxPacketSize = initialConfig.maxPacketSize ?: "1200",
                 finalMask = initialConfig.finalMask ?: "",
                 seed = initialConfig.seed ?: "",
                 kcpMtu = initialConfig.kcpMtu?.toString() ?: "",

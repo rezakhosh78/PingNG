@@ -21,6 +21,8 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     WARP(11, AppConfig.WARP),
     /** Imported OpenVPN profile; kept separate from Xray's CUSTOM JSON configs. */
     OPENVPN(13, "openvpn://"),
+    MASQUE(14, "masque://"),
+    CUSTOM_OUTBOUND(103, AppConfig.CUSTOM),
     POLICYGROUP(101, AppConfig.CUSTOM),
     PROXYCHAIN(102, AppConfig.CUSTOM);
 

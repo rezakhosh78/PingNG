@@ -167,6 +167,9 @@ type path struct {
 	tcp       *tcpLink // nil for UDP
 	sibling   bool     // a TCP path was added for this UDP path
 	candidate bool     // added by discovery; pruned if it never answers
+	// doomed: when discovery found this candidate failed without an RTT estimate. It's pruned a
+	// lateGrace later, unless a late answer meanwhile shows it's only slow.
+	doomed    time.Time
 	created   time.Time
 	qtype     uint16 // record type carrying answers: TXT, or AAAA where TXT is refused
 	srtt      time.Duration
@@ -513,7 +516,7 @@ func (c *Client) run() {
 		c.discoverLocked(now)
 		c.addTCPSiblingsLocked()
 		c.fillLocked(now)
-		if c.sess != nil && c.sess.established && !c.cfg.Discovery.Enabled {
+		if c.sess != nil && c.sess.established && !c.cfg.Discovery.Enabled && c.manualProbeCanStartLocked(now) {
 			c.sendManualHelloLocked(c.sess, now)
 		}
 		if debugOn && now.Sub(c.lastDump) > 250*time.Millisecond {
@@ -560,6 +563,12 @@ func (c *Client) nextDeadlineLocked(now time.Time) time.Duration {
 		if p.suspended.After(now) && p.suspended.Before(next) {
 			next = p.suspended
 		}
+		// A candidate waiting out its late grace is pruned when it ends.
+		if !p.doomed.IsZero() && !p.verified && !p.hasRTT && p.outN >= 3 {
+			if t := p.doomed.Add(lateGrace); t.Before(next) {
+				next = t
+			}
+		}
 	}
 	// Discovery adds one candidate per pass: wake when the pace allows the next, or on a
 	// network where nothing answers it would decay to this one-second default.
@@ -589,8 +598,15 @@ func (p *path) rto() time.Duration {
 	if !p.hasRTT {
 		return time.Second
 	}
-	return min(max(p.srtt+max(4*p.rttvar, 50*time.Millisecond), 200*time.Millisecond), 3*time.Second)
+	return min(max(p.srtt+max(4*p.rttvar, 50*time.Millisecond), 200*time.Millisecond), maxRTO)
 }
+
+// maxRTO caps rto. Recursive resolvers retry upstream on their own timers, so a path can take
+// seconds per query and still deliver; the cap must sit above that, or every query on such a
+// path expires before its answer and the path never gets going. A path learns its RTT from
+// answers up to lateGrace past the first 1 s timeout, so up to about 4 s; the cap leaves room
+// for its variance, and stays well under deadSessionAfter, so a lost query and its retry fit.
+const maxRTO = 6 * time.Second
 
 func (p *path) lossRate() float64 {
 	if p.outN == 0 {
@@ -615,26 +631,53 @@ func (p *path) onSuccess(now time.Time, rtt time.Duration, maxWin int) {
 	p.record(false)
 	p.consec = 0
 	p.verified = true
+	p.doomed = time.Time{}
 	p.lastSuccess = now
 	p.successes++
-	if rtt > 0 {
-		if !p.hasRTT {
-			p.srtt, p.rttvar, p.hasRTT = rtt, rtt/2, true
-		} else {
-			d := p.srtt - rtt
-			if d < 0 {
-				d = -d
-			}
-			p.rttvar = (3*p.rttvar + d) / 4
-			p.srtt = (7*p.srtt + rtt) / 8
-		}
-	}
+	p.sampleRTT(rtt)
 	if p.cwnd < p.ssthresh {
 		p.cwnd++
 	} else {
 		p.cwnd += 1 / p.cwnd
 	}
 	p.cwnd = min(p.cwnd, float64(maxWin))
+}
+
+// sampleRTT folds a query's round trip, less any time the server held it, into srtt and rttvar
+// (RFC 6298 §2).
+func (p *path) sampleRTT(rtt time.Duration) {
+	if rtt <= 0 {
+		return
+	}
+	if !p.hasRTT {
+		p.srtt, p.rttvar, p.hasRTT = rtt, rtt/2, true
+		return
+	}
+	d := p.srtt - rtt
+	if d < 0 {
+		d = -d
+	}
+	p.rttvar = (3*p.rttvar + d) / 4
+	p.srtt = (7*p.srtt + rtt) / 8
+}
+
+// onLate takes the round trip of a query that was sent at sent and answered after it expired, as
+// a sample only when p's rto looks too short: p has no estimate yet, or its last two queries or
+// more expired, and nothing on it was answered in time since this one was sent (see onAnswer). A
+// single late answer on a path that's otherwise on time is left alone.
+//
+// The first estimate an unverified path gets this way clears its losses, which were timeouts too
+// short for it, not signs that it's dead: they would rank it behind dead resolvers, and get a
+// candidate dropped before a query could use what it learned. That happens once: a candidate that
+// keeps failing with the learned timeout is dropped as before.
+func (p *path) onLate(sent time.Time, rtt time.Duration) {
+	if (!p.hasRTT || p.consec >= 2) && p.lastSuccess.Before(sent) {
+		first := !p.hasRTT
+		p.sampleRTT(rtt)
+		if first && p.hasRTT && !p.verified {
+			p.outN, p.outIdx, p.consec = 0, 0, 0
+		}
+	}
 }
 
 // onLoss backs off on runs of losses. Random loss is scattered among successes; a resolver's
@@ -1077,18 +1120,23 @@ func (c *Client) manualProbeCountsLocked(now time.Time) (healthy, active map[str
 }
 
 func (c *Client) manualProbeCanStartLocked(now time.Time) bool {
-	if c.cfg.Discovery.Enabled || c.sess == nil || c.sess.isClosed() {
+	cs := c.sess
+	if c.cfg.Discovery.Enabled || cs == nil || cs.isClosed() {
 		return false
 	}
 	healthy, active := c.manualProbeCountsLocked(now)
 	if len(healthy) >= c.cfg.Discovery.Want || len(active) >= c.cfg.Discovery.Concurrency {
 		return false
 	}
+	busy := cs.established && cs.busy()
+	// Probe each configured path once after a healthy path is found, then keep an idle
+	// session quiet. Retry failed paths while no resolver is healthy or while a stream is active.
+	retryFailures := len(healthy) == 0 || busy
 	for _, p := range c.paths {
 		if p.candidate || p.inflight > 0 || !p.usable(now) || healthy[p.addr.String()] || active[p.addr.String()] {
 			continue
 		}
-		if now.Sub(p.lastHello) >= helloRetry {
+		if p.lastHello.IsZero() || retryFailures && now.Sub(p.lastHello) >= helloRetry {
 			return true
 		}
 	}
@@ -1101,18 +1149,20 @@ func (c *Client) sendManualHelloLocked(cs *clientSession, now time.Time) {
 	if cs == nil || cs.eph == nil || c.liveQueriesLocked() >= c.cfg.MaxInflight || len(c.pending) >= maxPending {
 		return
 	}
+	handshaking := !cs.established
 	healthy, active := c.manualProbeCountsLocked(now)
-	if len(healthy) >= c.cfg.Discovery.Want || len(active) >= c.cfg.Discovery.Concurrency {
+	if !handshaking && (len(healthy) >= c.cfg.Discovery.Want || len(active) >= c.cfg.Discovery.Concurrency) {
 		return
 	}
-	if !c.lastManualProbe.IsZero() && now.Before(c.lastManualProbe.Add(c.cfg.Discovery.Pace)) {
+	if !handshaking && !c.lastManualProbe.IsZero() && now.Before(c.lastManualProbe.Add(c.cfg.Discovery.Pace)) {
 		return
 	}
 	order := slices.Clone(c.paths)
 	slices.SortStableFunc(order, func(a, b *path) int { return a.lastHello.Compare(b.lastHello) })
 	for _, p := range order {
 		key := p.addr.String()
-		if p.candidate || p.inflight > 0 || !p.usable(now) || healthy[key] || active[key] || now.Sub(p.lastHello) < helloRetry {
+		if p.candidate || p.inflight > 0 || !p.usable(now) ||
+			(!handshaking && (healthy[key] || active[key] || now.Sub(p.lastHello) < helloRetry)) {
 			continue
 		}
 		payload := make([]byte, 2, 2+pubLen)
@@ -1215,7 +1265,9 @@ func (c *Client) sendDataLocked(cs *clientSession, p *path, now time.Time, allow
 
 	timeout := p.rto()
 	if !data {
-		timeout += c.cfg.Hold
+		// The hold the query asks for, which the header caps at 1.5 s, not the configured one:
+		// waiting out a longer Hold would only delay a lost poll's retry.
+		timeout += time.Duration(holdClass) * 100 * time.Millisecond
 	}
 	if cs.unanswered.IsZero() {
 		cs.unanswered = now
@@ -1372,6 +1424,12 @@ func (c *Client) onAnswer(msg []byte) {
 	}
 	cs.mu.Unlock()
 	if late {
+		// The query already counted as lost. Its round trip is a sample only if no answer on
+		// this path came in time since it was sent: then rto is too short for the path, which
+		// would otherwise never learn how slow it is, and every query on it would keep expiring
+		// before its answer. A path answering on time is left alone, since a late answer there
+		// may be a resolver's own retry, whose round trip the client can't measure.
+		p.onLate(q.sent, now.Sub(q.sent)-held)
 		return
 	}
 	p.inflight--
@@ -1402,6 +1460,10 @@ func (c *Client) onHelloLocked(q *pendingQuery, reply []byte, now time.Time) {
 		if !wasVerified {
 			c.queueManualResolverCacheLocked()
 		}
+	} else {
+		// As with a late data answer: without the sample, a resolver slower than the first 1 s
+		// timeout probes with that timeout again, and discovery drops it before it can learn.
+		p.onLate(q.sent, now.Sub(q.sent))
 	}
 	if cs.established {
 		return

@@ -22,6 +22,8 @@ import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
 import com.v2ray.ang.AppConfig.TAG
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.core.isInvalidPingResult
+import com.v2ray.ang.core.WarpMasqueConfig
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.dto.entities.AssetUrlCache
 import com.v2ray.ang.dto.entities.AssetUrlItem
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -380,7 +382,13 @@ object MmkvManager {
         if (json.isNullOrBlank()) {
             return null
         }
-        return JsonUtil.fromJsonSafe(json, ProfileItem::class.java)
+        return JsonUtil.fromJsonSafe(json, ProfileItem::class.java)?.apply {
+            // Scope legacy SNI normalization to the WARP MASQUE profile type.
+            // No disk writes or subscription index changes happen during reads.
+            if (configType == EConfigType.WARP) {
+                warpMasqueSni = WarpMasqueConfig.normalizeSni(warpMasqueSni)
+            }
+        }
     }
 
     /** Stores an internal runtime profile payload without adding it to any visible server list. */
@@ -519,7 +527,15 @@ object MmkvManager {
                     rawConfigsByPersistedGuid[generatedGuid] = raw
                 }
             }
-            val replacementSelection = ProfileReplacement.findSelectedReplacement(
+            val keptGroups = if (append) emptyList() else ProfileReplacement.findKeptGroups(
+                replacedServers.associateWith { decodeServerConfig(it) },
+                profilesToPersist.values
+            )
+            val keptManagedChildren = replacedServers.filter { guid ->
+                decodeServerConfig(guid)?.managedBy in keptGroups
+            }
+            val keptProfiles = keptGroups + keptManagedChildren
+            val replacementSelection = if (previousSelection in keptProfiles) previousSelection else ProfileReplacement.findSelectedReplacement(
                 profiles = profilesToPersist,
                 currentSelection = previousSelection,
                 selectedProfile = selectedProfile,
@@ -548,6 +564,7 @@ object MmkvManager {
             } else {
                 mutableListOf()
             }
+            serverList.addAll(keptProfiles.filterNot { it in serverList })
             val indexedServers = serverList.toHashSet()
             profilesToPersist.keys.forEach { guid ->
                 if (indexedServers.add(guid)) {
@@ -570,7 +587,7 @@ object MmkvManager {
             val referencedByOtherGroups = decodeServersReferencedByOtherGroups(subscriptionId)
             val removablePayloads = ProfileReplacement.findRemovablePayloads(
                 replacedServers = replacedServers,
-                replacementServers = profilesToPersist.keys,
+                replacementServers = profilesToPersist.keys + keptProfiles,
                 protectedServer = protectedServer,
                 serversReferencedByOtherGroups = referencedByOtherGroups,
             )

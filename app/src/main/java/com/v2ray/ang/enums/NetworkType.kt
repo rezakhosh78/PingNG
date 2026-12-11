@@ -6,12 +6,14 @@ enum class NetworkType(val type: String) {
     WS("ws"),
     HTTP_UPGRADE("httpupgrade"),
     XHTTP("xhttp"),
+    XDRIVE("xdrive"),
     HTTP("http"),
     H2("h2"),
 
     //QUIC("quic"),
     GRPC("grpc"),
-    HYSTERIA("hysteria");
+    HYSTERIA("hysteria"),
+    MASQUE("masque");
 
     companion object {
         fun fromString(type: String?) = entries.find { it.type == type } ?: TCP

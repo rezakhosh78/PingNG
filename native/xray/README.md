@@ -16,6 +16,12 @@ native/xray/build-android.sh
 ```
 
 The script checks out AndroidLibXrayLite commit
-`faad7a00ee2934ac101a677681523f6375b27f86`, keeps the geo assets from the
+`5e9570a3f30a02788e43caffb94f6172316a8dfd`, keeps the geo assets from the
 bundled AAR, and builds with `gomobile bind -androidapi 24`. It replaces the
 bundled AAR only after checking the generated manifest.
+
+## Pi56 validation
+The pinned source is based on official Xray v26.11.9 and reports fork version
+v26.11.12. To rerun the config parsing smoke test, copy
+`pi56_compat_test.go` into the checked-out AndroidLibXrayLite source root
+and run `go test -run TestPi56ConfigCompatibility -v .`.

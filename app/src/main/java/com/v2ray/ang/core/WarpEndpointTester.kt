@@ -16,7 +16,7 @@ object WarpEndpointTester {
     ): Boolean {
         val parent = MmkvManager.decodeServerConfig(parentGuid) ?: return false
         if (!WarpPlusConfig.isDescription(parent.description)) return false
-        val childRemarks = parent.proxyChainProfiles.orEmpty().split(",")
+        val childRemarks = parent.chainMemberRemarks()
             .map(String::trim).filter(String::isNotBlank)
         if (childRemarks.size < 2) return false
         val children = childRemarks.mapNotNull { remark ->

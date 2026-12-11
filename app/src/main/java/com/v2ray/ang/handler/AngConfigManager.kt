@@ -25,6 +25,8 @@ import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.CustomFmt
+import com.v2ray.ang.fmt.CustomOutboundFmt
+import com.v2ray.ang.fmt.MasqueFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
 import com.v2ray.ang.fmt.SocksFmt
@@ -74,6 +76,7 @@ object AngConfigManager {
             EConfigType.WIREGUARD.protocolScheme to WireguardFmt::parse,
             EConfigType.HYSTERIA2.protocolScheme to Hysteria2Fmt::parse,
             AppConfig.HY2 to Hysteria2Fmt::parse,
+            EConfigType.MASQUE.protocolScheme to MasqueFmt::parse,
             AppConfig.V2RAYNFMTS to V2rayNFmt::parse
         )
     }
@@ -200,6 +203,8 @@ object AngConfigManager {
         try {
             val config = MmkvManager.decodeServerConfig(guid) ?: return ""
 
+            if (config.configType == EConfigType.CUSTOM_OUTBOUND) return config.customOutboundJson.orEmpty()
+            if (config.configType == EConfigType.MASQUE) return config.configType.protocolScheme + MasqueFmt.toUri(config)
             if (SoarBridge.isProfile(config)) {
                 return SoarShareCodec.encode(config)
             }
@@ -226,8 +231,7 @@ object AngConfigManager {
                         MmkvManager.decodeServerConfig(childGuid)?.let { childGuid to it }
                     }
                     .filter { (_, child) -> child.managedBy == guid }
-                val names = config.proxyChainProfiles.orEmpty()
-                    .split(",").map(String::trim).filter(String::isNotBlank)
+                val names = config.chainMemberRemarks().map(String::trim).filter(String::isNotBlank)
                 val ordered = names.mapNotNull { name ->
                     managed.firstOrNull { (_, child) -> child.remarks == name }
                 }.ifEmpty { managed }
@@ -383,6 +387,7 @@ object AngConfigManager {
                         subscriptionId = subid
                         description = WarpPlusConfig.DESCRIPTION
                         proxyChainProfiles = "$innerRemark,$outerRemark"
+                proxyChainProfileList = listOf(innerRemark, outerRemark)
                         warpEndpointTestEnabled = true
                         warpSkipEndpointTestOnce = false
                     }
@@ -445,19 +450,27 @@ object AngConfigManager {
 
             // Parse all configs first (no I/O during parsing)
             val configs = mutableListOf<ProfileItem>()
-            servers.lines()
-                .distinct()
-                .reversed()
-                .forEach {
-                    val config = parseConfig(it, subid, subItem)
-                    if (config != null) {
-                        configs.add(config)
+            val lines = servers.lines().map { it.trim() }.distinct().reversed()
+            val innerLines = lines.filter { it.startsWith(AppConfig.V2RAYNFMTS, ignoreCase = true) }
+            val innerProfiles = V2rayNFmt.parse(innerLines, subid)
+            var innerAdded = false
+            lines.forEach { line ->
+                if (line.startsWith(AppConfig.V2RAYNFMTS, ignoreCase = true)) {
+                    if (!innerAdded) {
+                        innerAdded = true
+                        innerProfiles.forEach { profile ->
+                            profile.subscriptionId = subid
+                            if (profile.description.isNullOrBlank()) profile.description = generateDescription(profile)
+                            val filter = subItem?.filter.orEmpty()
+                            if (filter.isBlank() || runCatching { Regex(filter).containsMatchIn(profile.remarks) }.getOrDefault(false)) configs.add(profile)
+                        }
                     }
-                }
+                } else parseConfig(line, subid, subItem)?.let(configs::add)
+            }
 
             if (configs.isNotEmpty()) {
                 commitProfiles(
-                    configs = configs.map(::ParsedProfile),
+                    configs = configs.map { ParsedProfile(it, it.customOutboundJson) },
                     subid = subid,
                     append = append,
                 )
@@ -517,6 +530,22 @@ object AngConfigManager {
     ): Int {
         if (server == null) {
             return 0
+        }
+        if (!forceAmneziaWg) {
+            val outboundProfiles = runCatching {
+                val json = com.google.gson.JsonParser.parseString(server)
+                val entries = if (json.isJsonArray) json.asJsonArray.toList() else listOf(json)
+                entries.map { entry -> CustomOutboundFmt.parse(entry.toString()) }
+            }.getOrNull()
+            if (!outboundProfiles.isNullOrEmpty()) {
+                val parsed = outboundProfiles.asReversed().map { profile ->
+                    profile.subscriptionId = subid
+                    profile.description = generateDescription(profile)
+                    ParsedProfile(profile, profile.customOutboundJson)
+                }
+                commitProfiles(parsed, subid, append)
+                return parsed.size
+            }
         }
         if (!forceAmneziaWg && server.contains("inbounds")
             && server.contains("outbounds")
@@ -615,7 +644,9 @@ object AngConfigManager {
                 return null
             }
 
-            val config = configFmtParsers.firstNotNullOfOrNull { (scheme, parser) ->
+            val config = if (str.trimStart().startsWith("{")) {
+                runCatching { CustomOutboundFmt.parse(str) }.getOrNull()
+            } else configFmtParsers.firstNotNullOfOrNull { (scheme, parser) ->
                 if (str.startsWith(scheme, ignoreCase = true)) parser(str) else null
             }
 

@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,7 +128,13 @@ class UserAssetActivity : HelperBaseComponentActivity() {
     }
 
     private fun getGeoFilesSources(): String {
-        return MmkvManager.decodeSettingsString(AppConfig.PREF_GEO_FILES_SOURCES) ?: AppConfig.GEO_FILES_SOURCES.first()
+        val availableSources = AppConfig.GEO_FILES_SOURCES
+        val savedSource = MmkvManager.decodeSettingsString(AppConfig.PREF_GEO_FILES_SOURCES)
+        return savedSource?.takeIf { it in availableSources }
+            ?: availableSources.first().also {
+                // Replace a removed source (including Chocolate4U) with the new PingNG default.
+                MmkvManager.encodeSettings(AppConfig.PREF_GEO_FILES_SOURCES, it)
+            }
     }
 
     private fun showFileChooser() {
@@ -255,8 +263,11 @@ internal fun UserAssetScreen(
     onEditAsset: (String) -> Unit,
     onRemoveAsset: (String, String) -> Unit
 ) {
-    var showAddMenu by remember { mutableStateOf(false) }
-    var deleteTarget by remember { mutableStateOf<AssetDeleteTarget?>(null) }
+    var showAddMenu by rememberSaveable { mutableStateOf(false) }
+    var deleteTarget by rememberSaveable(stateSaver = Saver<AssetDeleteTarget?, ArrayList<String>>(
+        save = { target -> arrayListOf<String>().apply { target?.let { add(it.guid); add(it.name) } } },
+        restore = { if (it.size == 2) AssetDeleteTarget(it[0], it[1]) else null }
+    )) { mutableStateOf<AssetDeleteTarget?>(null) }
     val listState = rememberLazyListState()
 
     Scaffold(
@@ -288,7 +299,7 @@ internal fun UserAssetScreen(
                             }
                         }
                     }
-                    IconButton(onClick = onDownloadClick) {
+                    IconButton(onClick = onDownloadClick, enabled = !isLoading) {
                         Icon(painterResource(R.drawable.ic_cloud_download_24dp), contentDescription = stringResource(R.string.acc_download_file))
                     }
                 }

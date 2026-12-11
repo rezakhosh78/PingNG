@@ -203,7 +203,8 @@ fun FormDropdownField(
             scrollState = menuScrollState,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            options.forEach { option ->
+            val shownOptions = if (editable && value.isNotBlank() && value !in options) options.filter { it.contains(value, ignoreCase = true) } else options
+            shownOptions.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option) },
                     onClick = {

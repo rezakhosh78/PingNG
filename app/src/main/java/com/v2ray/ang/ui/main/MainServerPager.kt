@@ -1501,7 +1501,7 @@ private fun formatWarpEndpointDisplay(value: String): String = value
     .joinToString(" • ")
 
 private fun warpPlusCurrentEndpoints(parent: ProfileItem): String {
-    val remarks = parent.proxyChainProfiles.orEmpty().split(',')
+    val remarks = parent.chainMemberRemarks()
         .map(String::trim).filter(String::isNotBlank)
     if (remarks.size >= 2) {
         val children = remarks.take(2).map { remark ->

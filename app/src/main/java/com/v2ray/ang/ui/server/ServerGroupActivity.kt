@@ -309,7 +309,7 @@ fun ServerGroupScreen(
     var psiphonCdnIps by rememberSaveable { mutableStateOf(initialPsiphonCdnIps) }
     var psiphonCdnSni by rememberSaveable { mutableStateOf(initialPsiphonCdnSni) }
     var psiphonCdnSets by rememberSaveable { mutableStateOf(initialPsiphonCdnSets) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     val showDelete = editGuid.isNotEmpty() && !isRunning
     val selectedType = typeEntries.indexOf(typeValue).coerceAtLeast(0).toString()
     val supportsObservatory = BalancerStrategyType.from(selectedType).supportsObservatory

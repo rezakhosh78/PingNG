@@ -32,6 +32,9 @@ data class MainUiState(
     val psiphonStates: Map<String, String> = emptyMap(),
     val torStates: Map<String, String> = emptyMap(),
     val locateTarget: LocateTarget? = null,
+    val scrollAfterSort: Long = 0L,
+    val searchQuery: String = "",
+    val qrLoading: Boolean = false,
     val confirmRemove: Boolean = false,
     val doubleColumnDisplay: Boolean = false,
     val calendarMode: String = AppConfig.CALENDAR_MODE_JALALI,
@@ -42,6 +45,8 @@ data class MainUiState(
  * All possible user interaction intents
  */
 sealed interface MainAction {
+    data object Exit : MainAction
+    data class MoveServer(val groupId: String, val fromGuid: String, val toGuid: String) : MainAction
     data object Initialize : MainAction
     data object RefreshGroups : MainAction
     data object ToggleService : MainAction
@@ -63,6 +68,7 @@ sealed interface MainAction {
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction
     data object SortByTestResults : MainAction
+    data object UpdateSubscriptionsMore : MainAction
     data object UpdateSubscriptions : MainAction
     data class UpdateSubscription(val groupId: String) : MainAction
     data object ExportAll : MainAction

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,10 +78,11 @@ class SubSettingActivity : BaseComponentActivity() {
         val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
         SubSettingScreen(
             viewModel = viewModel,
+            openUpdateDialog = intent.getBooleanExtra("showUpdateDialog", false),
             isLoading = isLoading,
             onBackClick = { finish() },
             onAddClick = { startActivity(Intent(this, SubEditActivity::class.java)) },
-            onSubUpdate = { viewModel.updateSubscriptions() },
+            onSubUpdate = { ids -> viewModel.updateSubscriptions(ids) },
             onEditSub = { subId ->
                 startActivity(Intent(this, SubEditActivity::class.java).putExtra("subId", subId))
             },
@@ -105,18 +108,19 @@ class SubSettingActivity : BaseComponentActivity() {
 @Composable
 fun SubSettingScreen(
     viewModel: SubscriptionsViewModel,
+    openUpdateDialog: Boolean = false,
     isLoading: Boolean,
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
-    onSubUpdate: () -> Unit,
+    onSubUpdate: (List<String>) -> Unit,
     onEditSub: (String) -> Unit,
     onRemoveSub: (String) -> Unit,
     onShareQRCode: (String) -> Bitmap?,
     onShareClipboard: (String) -> Unit
 ) {
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
-    var showUpdateDialog by remember { mutableStateOf(false) }
-    var removeTarget by remember { mutableStateOf<String?>(null) }
+    var showUpdateDialog by rememberSaveable { mutableStateOf(openUpdateDialog) }
+    var removeTarget by rememberSaveable { mutableStateOf<String?>(null) }
     val confirmRemove = MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, false)
 
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -186,6 +190,13 @@ fun SubSettingScreen(
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
+                                if (subCache.subscription.trafficTotalBytes > 0) {
+                                    Text(
+                                        text = "${subCache.subscription.trafficUsedBytes.coerceAtLeast(0)} / ${subCache.subscription.trafficTotalBytes} B",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
                                     text = Utils.formatTimestamp(subCache.subscription.lastUpdated),
                                     style = MaterialTheme.typography.bodyMedium,
@@ -199,6 +210,9 @@ fun SubSettingScreen(
                             ) {
                                 Row {
                                     if (subCache.subscription.url.isNotEmpty()) {
+                                        IconButton(onClick = { viewModel.updateSubscriptionsOnly(listOf(subCache.guid)) }) {
+                                            Icon(painterResource(R.drawable.ic_restore_24dp), contentDescription = stringResource(R.string.acc_update_subscriptions))
+                                        }
                                         IconButton(onClick = {
                                             shareTarget = Pair(subCache.guid, subCache.subscription.url)
                                         }) {
@@ -283,6 +297,9 @@ fun SubSettingScreen(
     }
 
     if (showUpdateDialog) {
+        val updatable = subscriptions.filter { it.subscription.enabled && it.subscription.url.isNotBlank() }
+        var selectedIds by remember(updatable) { mutableStateOf(updatable.map { it.guid }.toSet()) }
+
 
         var updateSubscription by rememberMmkvBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)
         var autoTestAfterUpdateSubscription by rememberMmkvBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)
@@ -293,6 +310,15 @@ fun SubSettingScreen(
             onDismissRequest = { showUpdateDialog = false },
             text = {
                 Column {
+                    LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
+                        itemsIndexed(updatable, key = { _, sub -> sub.guid }) { _, sub ->
+                            SettingsSwitchItem(
+                                title = sub.subscription.remarks,
+                                checked = sub.guid in selectedIds,
+                                onCheckedChange = { selectedIds = if (it) selectedIds + sub.guid else selectedIds - sub.guid }
+                            )
+                        }
+                    }
                     SettingsSwitchItem(
                         title = stringResource(R.string.title_sub_update),
                         checked = updateSubscription,
@@ -323,7 +349,7 @@ fun SubSettingScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showUpdateDialog = false
-                    onSubUpdate()
+                    onSubUpdate(selectedIds.toList())
                 }) {
                     Text(text = stringResource(R.string.action_ok))
                 }

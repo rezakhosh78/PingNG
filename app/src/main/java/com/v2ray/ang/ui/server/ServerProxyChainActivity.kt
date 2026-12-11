@@ -89,7 +89,7 @@ class ServerProxyChainActivity : BaseComponentActivity() {
         )
         val config = MmkvManager.decodeServerConfig(editGuid)
         initialRemarks = config?.remarks ?: ""
-        initialMembers = config?.proxyChainProfiles?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: listOf("", "")
+        initialMembers = config?.chainMemberRemarks()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: listOf("", "")
         initialPsiphonEnabled = config?.psiphonEnabled == true
         initialTorEnabled = config?.torEnabled == true
         initialTorBridgeMode = config?.torBridgeMode.orEmpty().ifBlank { "auto" }
@@ -182,8 +182,8 @@ class ServerProxyChainActivity : BaseComponentActivity() {
         val originalConfig = config.copy()
 
         config.remarks = remarks.trim()
-        config.proxyChainProfiles =
-            chainMembers.joinToString(",")
+        config.proxyChainProfileList = chainMembers.toList()
+        config.proxyChainProfiles = chainMembers.joinToString(",")
         config.psiphonEnabled = psiphonEnabled
         config.torEnabled = torEnabled
         config.torBridgeMode = torBridgeMode.ifBlank { "auto" }.lowercase()
@@ -280,7 +280,7 @@ fun ProxyChainScreen(
     var psiphonCdnSni by rememberSaveable { mutableStateOf(initialPsiphonCdnSni) }
     var psiphonCdnSets by rememberSaveable { mutableStateOf(initialPsiphonCdnSets) }
     var memberKeys by rememberSaveable { mutableStateOf(List(initialMembers.size) { UUID.randomUUID().toString() }) }
-    var showProfileDeleteConfirm by remember { mutableStateOf(false) }
+    var showProfileDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var memberToDeleteIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     val showDelete = editGuid.isNotEmpty() && !isRunning
 

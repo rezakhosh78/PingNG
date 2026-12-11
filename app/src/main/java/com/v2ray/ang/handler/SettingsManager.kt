@@ -15,6 +15,9 @@ import com.v2ray.ang.core.WarpMasqueConfig
 import com.v2ray.ang.dto.V2rayConfig
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.RulesetItem
+import com.v2ray.ang.dto.entities.ensureUniqueIds
+import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.RoutingType
@@ -95,7 +98,11 @@ object SettingsManager {
         }
 
         try {
-            val rulesetList = JsonUtil.fromJsonSafe(content, Array<RulesetItem>::class.java)?.toMutableList()
+            val text = content.trim()
+            val payload = if (text.startsWith("http://", true) || text.startsWith("https://", true)) {
+                HttpUtil.getUrlContent(UrlContentRequest(url = text, timeout = 15000)) ?: return false
+            } else text
+            val rulesetList = JsonUtil.fromJsonSafe(payload, Array<RulesetItem>::class.java)?.toMutableList()
             if (rulesetList.isNullOrEmpty()) {
                 return false
             }
@@ -121,6 +128,7 @@ object SettingsManager {
         }
 
         rulesetNew.addAll(rulesetList)
+        rulesetNew.ensureUniqueIds()
         MmkvManager.encodeRoutingRulesets(rulesetNew)
     }
 
@@ -208,14 +216,16 @@ object SettingsManager {
      * @param remarks The remarks of the server.
      * @return The ProfileItem.
      */
-    fun getServerViaRemarks(remarks: String?): ProfileItem? {
+    fun getServerViaRemarks(remarks: String?, preferredSubscriptionId: String? = null): ProfileItem? {
         if (remarks.isNullOrEmpty()) {
             return null
         }
+        if (!preferredSubscriptionId.isNullOrBlank()) {
+            MmkvManager.decodeServerList(preferredSubscriptionId).asSequence()
+                .mapNotNull { decodeServerConfig(it) }.firstOrNull { it.remarks == remarks }?.let { return it }
+        }
         val serverList = decodeAllServerList()
-        return serverList
-            .mapNotNull { guid -> decodeServerConfig(guid) }
-            .firstOrNull { it.remarks == remarks }
+        return serverList.mapNotNull { guid -> decodeServerConfig(guid) }.firstOrNull { it.remarks == remarks }
     }
 
     /**
@@ -262,7 +272,7 @@ object SettingsManager {
     fun getSocksPort(): Int {
         val port =
             if (IsDynamicSocksPort()) {
-                runtimeSocksPort ?: refreshRuntimeSocksPort()
+                MmkvManager.decodeSettingsInt(AppConfig.PREF_RUNTIME_SOCKS_PORT, 0).takeIf { it in 10000..65535 } ?: refreshRuntimeSocksPort()
             } else {
                 Utils.parseInt(MmkvManager.decodeSettingsString(AppConfig.PREF_SOCKS_PORT), AppConfig.PORT_SOCKS.toInt())
             }
@@ -273,6 +283,7 @@ object SettingsManager {
     fun refreshRuntimeSocksPort(): Int? {
         if (IsDynamicSocksPort()) {
             runtimeSocksPort = generateRandomSocksPort()
+            runtimeSocksPort?.let { MmkvManager.encodeSettings(AppConfig.PREF_RUNTIME_SOCKS_PORT, it) }
             return runtimeSocksPort
         }
         return null
@@ -359,7 +370,7 @@ object SettingsManager {
     fun getDomesticDnsServers(): List<String> {
         val domesticDns =
             MmkvManager.decodeSettingsString(AppConfig.PREF_DOMESTIC_DNS) ?: AppConfig.DNS_DIRECT
-        val ret = domesticDns.split(",").filter { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
+        val ret = domesticDns.split(",").map { it.trim() }.filter { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
         if (ret.isEmpty()) {
             return listOf(AppConfig.DNS_DIRECT)
         }
@@ -373,7 +384,7 @@ object SettingsManager {
     fun getRemoteDnsServers(): List<String> {
         val remoteDns =
             MmkvManager.decodeSettingsString(AppConfig.PREF_REMOTE_DNS) ?: AppConfig.DNS_PROXY
-        val ret = remoteDns.split(",").filter { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
+        val ret = remoteDns.split(",").map { it.trim() }.filter { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
         if (ret.isEmpty()) {
             return listOf(AppConfig.DNS_PROXY)
         }
@@ -386,7 +397,7 @@ object SettingsManager {
      */
     fun getVpnDnsServers(): List<String> {
         val vpnDns = MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_DNS) ?: AppConfig.DNS_VPN
-        return vpnDns.split(",").filter { Utils.isPureIpAddress(it) }
+        return vpnDns.split(",").map { it.trim() }.filter { Utils.isPureIpAddress(it) }
     }
 
     /**

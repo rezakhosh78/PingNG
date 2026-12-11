@@ -21,7 +21,9 @@ internal data class ServerRowUiModel(
 internal data class ServerGroupUiState(
     val servers: List<ServersCache> = emptyList(),
     val rows: List<ServerRowUiModel> = emptyList(),
-)
+) {
+    fun canReorder(groupId: String, searchQuery: String): Boolean = groupId.isNotEmpty() && searchQuery.isEmpty()
+}
 
 internal fun buildServerRowUiModel(
     server: ServersCache,

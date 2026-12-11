@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.routing
 
 import android.app.Application
 import com.v2ray.ang.dto.entities.RulesetItem
+import com.v2ray.ang.dto.entities.ensureUniqueIds
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
@@ -21,14 +22,7 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
 
     fun reload() {
         val loaded = MmkvManager.decodeRoutingRulesets()?.toMutableList() ?: mutableListOf()
-        var needsSave = false
-        loaded.forEachIndexed { index, item ->
-            if (item.id.isEmpty()) {
-                item.id = UUID.randomUUID().toString()
-                SettingsManager.saveRoutingRuleset(index, item)
-                needsSave = true
-            }
-        }
+        if (loaded.ensureUniqueIds()) MmkvManager.encodeRoutingRulesets(loaded)
         rulesets.clear()
         rulesets.addAll(loaded)
         _rulesetsFlow.value = rulesets.toList()

@@ -25,5 +25,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PingNG-v2.3.15-Pi55-Android"
+rootProject.name = "PingNG-v2.4.5-Pi56-Android"
 include(":app")

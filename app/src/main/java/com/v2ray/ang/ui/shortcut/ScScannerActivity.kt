@@ -35,7 +35,7 @@ class ScScannerActivity : HelperBaseComponentActivity() {
                     toastError(R.string.toast_failure)
                 }
 
-                startActivity(Intent(this, MainActivity::class.java))
+                startActivity(Intent(this, com.v2ray.ang.ui.tv.main.mainActivityClass(this)))
             }
             finish()
         }

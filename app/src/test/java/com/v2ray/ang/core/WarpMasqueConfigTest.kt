@@ -7,6 +7,20 @@ import org.junit.Test
 
 class WarpMasqueConfigTest {
     @Test
+    fun normalizesLegacyAndMissingSniToGrok() {
+        listOf(null, "", "   ", "cloudflare.com", " CloudFlare.COM ").forEach {
+            assertEquals("grok.com", WarpMasqueConfig.normalizeSni(it))
+        }
+    }
+
+    @Test
+    fun preservesOtherCustomSniValues() {
+        listOf("hcaptcha.com", "custom.example", "www.cloudflare.com", "grok.com").forEach {
+            assertEquals(it, WarpMasqueConfig.normalizeSni(it))
+        }
+    }
+
+    @Test
     fun editorUsesTheLastScannedEndpointInsteadOfTheDefaultPrimary() {
         val profile = masqueProfile().apply {
             autoScanEndpoint = true

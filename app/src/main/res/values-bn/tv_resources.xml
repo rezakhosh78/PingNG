@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="action_back">ফিরে যান</string>
+    <string name="action_clear">সাফ করুন</string>
+    <string name="action_exit">প্রস্থান</string>
+    <string name="action_more">আরও</string>
+    <string name="connection_connected_tv">সংযুক্ত</string>
+<string name="summary_dns_parallel_query">Query multiple DNS servers in parallel and use the fastest response.</string>
+    <string name="summary_dns_serve_stale">When enabled, reduces DNS lookup waits; expired results are still used while the latest result is fetched.</string>
+
+    <string name="summary_pref_dns_validate_region">Check the region of local DNS results and fall back to remote DNS on mismatch.</string>
+
+    <string name="summary_system_vpn_settings">ডিভাইসে সমর্থিত হলে সর্বদা চালু VPN কনফিগার করতে Android-এর VPN সেটিংস খুলুন।</string>
+    <string name="title_dns_parallel_query">DNS Parallel Query</string>
+    <string name="title_dns_serve_stale">DNS Serve Stale</string>
+    <string name="title_pref_dns_validate_region">Validate Region</string>
+    <string name="title_pref_hysteria_port_hopping_interval">Port Hopping Interval (seconds or min-max)</string>
+    <string name="title_system_vpn_settings">সিস্টেমের VPN সেটিংস</string>
+    <string name="toast_system_vpn_settings_unavailable">সিস্টেমের VPN সেটিংস উপলভ্য নয়।</string>
+
+
+    </resources>

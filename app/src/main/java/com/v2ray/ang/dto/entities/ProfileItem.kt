@@ -102,6 +102,9 @@ data class ProfileItem(
     var authority: String? = null,
     var xhttpMode: String? = null,
     var xhttpExtra: String? = null,
+    var xdriveService: String? = null,
+    var xdriveSecrets: String? = null,
+    var xdriveExtra: String? = null,
     var finalMask: String? = null,
 
     var security: String? = null,
@@ -178,6 +181,9 @@ data class ProfileItem(
     /** Binds the locally obtained MASQUE registration to this profile identity. */
     var warpMasqueRegistrationGuid: String? = null,
 
+    var obfs: String? = null,
+    var minPacketSize: String? = null,
+    var maxPacketSize: String? = null,
     var obfsPassword: String? = null,
     var portHopping: String? = null,
     var portHoppingInterval: String? = null,
@@ -192,6 +198,9 @@ data class ProfileItem(
     var policyGroupTestOutbounds: Boolean? = null,
     var policyGroupFallbackTag: String? = null,
     var proxyChainProfiles: String? = null,
+    var proxyChainProfileList: List<String>? = null,
+    var customOutboundJson: String? = null,
+    var headers: String? = null,
 
     var browserDialerMode: String? = null,
     /** Complete imported OpenVPN profile, including inline certificates and keys. */
@@ -202,6 +211,9 @@ data class ProfileItem(
         fun create(configType: EConfigType): ProfileItem =
             ProfileItem(configType = configType)
     }
+
+    fun chainMemberRemarks(): List<String> = proxyChainProfileList
+        ?: proxyChainProfiles.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     fun getServerAddressAndPort(): String {
         if (server.isNullOrEmpty() && configType == EConfigType.CUSTOM) {

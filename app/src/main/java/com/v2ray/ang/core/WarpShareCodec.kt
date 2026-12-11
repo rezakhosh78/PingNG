@@ -33,7 +33,7 @@ object WarpShareCodec {
             "pp" to profile.warpMasqueEndpointPort,
             "mode" to profile.warpMasqueEndpointMode,
             "dn" to profile.warpMasqueDeviceName,
-            "sni" to profile.warpMasqueSni,
+            "sni" to WarpMasqueConfig.normalizeSni(profile.warpMasqueSni),
             "dns" to profile.warpMasqueDns,
             "h2" to profile.warpMasqueHttp2Enabled,
             "utls" to profile.warpMasqueUtlsFingerprint,
@@ -148,7 +148,7 @@ object WarpShareCodec {
             warpMasqueEndpointPort = values["pp"]?.toIntOrNull()
             warpMasqueEndpointMode = values["mode"]
             warpMasqueDeviceName = values["dn"]
-            warpMasqueSni = values["sni"]
+            warpMasqueSni = WarpMasqueConfig.normalizeSni(values["sni"])
             warpMasqueDns = values["dns"]
             warpMasqueHttp2Enabled = values["h2"].toBooleanOrNull()
             warpMasqueUtlsFingerprint = WarpMasqueUtls.normalize(values["utls"])

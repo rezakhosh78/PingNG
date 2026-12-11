@@ -7,7 +7,7 @@ import com.v2ray.ang.enums.NetworkType
 
 @Suppress("PropertyName")
 data class V2rayNShareItem(
-    // val IndexId: String?,
+    val IndexId: String? = null,
     val ConfigType: Int?,
     // val CoreType: Int?,
     val ConfigVersion: Int?,
@@ -80,7 +80,7 @@ data class V2rayNShareItem(
         val KcpMtu: Int?,
     )
 
-    fun toProfileItem(): ProfileItem {
+    fun toProfileItem(): ProfileItem? {
         val configType = when (ConfigType) {
             1 -> EConfigType.VMESS
             2 -> EConfigType.CUSTOM
@@ -95,7 +95,7 @@ data class V2rayNShareItem(
             11 -> EConfigType.WARP
             101 -> EConfigType.POLICYGROUP
             102 -> EConfigType.PROXYCHAIN
-            else -> error("Unknown ConfigType: $ConfigType")
+            else -> return null
         }
         val network = if (configType == EConfigType.HYSTERIA2) "hysteria" else
             when (Network) {

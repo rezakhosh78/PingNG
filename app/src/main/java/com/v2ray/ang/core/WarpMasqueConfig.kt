@@ -14,7 +14,8 @@ object WarpMasqueConfig {
     const val LEGACY_DEFAULT_ENDPOINTS = "162.159.198.0/24:443"
     const val DEFAULT_ENDPOINT = "162.159.198.238"
     const val DEFAULT_PORT = 443
-    const val DEFAULT_SNI = "cloudflare.com"
+    const val DEFAULT_SNI = "grok.com"
+    private const val LEGACY_DEFAULT_SNI = "cloudflare.com"
     const val ENDPOINT_MODE_AUTO = "Auto"
     const val ENDPOINT_MODE_CUSTOM = "Custom"
     const val DEFAULT_SOCKS_BIND = "127.0.0.1"
@@ -32,9 +33,11 @@ object WarpMasqueConfig {
 
     fun normalizeSni(value: String?): String {
         val normalized = value?.trim().orEmpty()
-        // Only an empty value means "use the app default". Older built-in
-        // defaults such as hcaptcha.com can also be deliberate user choices.
-        return normalized.ifBlank { DEFAULT_SNI }
+        // Pi56 default and legacy value migrate together; preserve other
+        // explicitly configured SNI hostnames.
+        return if (normalized.isBlank() || normalized.equals(LEGACY_DEFAULT_SNI, ignoreCase = true)) {
+            DEFAULT_SNI
+        } else normalized
     }
 
     /** Treat old custom profiles as manual until the new switch is explicitly saved. */

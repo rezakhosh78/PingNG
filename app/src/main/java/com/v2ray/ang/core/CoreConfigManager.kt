@@ -877,7 +877,14 @@ object CoreConfigManager {
         return ConfigResult(
             status = true,
             guid = configContext.guid,
-            content = JsonUtil.toJsonPretty(v2rayConfig) ?: ""
+            content = if (v2rayConfig.outbounds.any { it.rawOutbound != null }) {
+                val raw = JsonUtil.parseString(JsonUtil.toJson(v2rayConfig)) ?: error("Invalid runtime configuration")
+                val outbounds = raw.getAsJsonArray("outbounds")
+                v2rayConfig.outbounds.forEachIndexed { index, bean ->
+                    com.v2ray.ang.fmt.CustomOutboundFmt.materialize(bean)?.let { outbounds.set(index, it) }
+                }
+                JsonUtil.toJsonPretty(raw) ?: ""
+            } else JsonUtil.toJsonPretty(v2rayConfig) ?: ""
         )
     }
 
@@ -1394,7 +1401,8 @@ object CoreConfigManager {
             hosts = hosts,
             queryStrategy = if (isWarpMasque || isDnsTunnel) "UseIPv4" else null,
             tag = AppConfig.TAG_DNS,
-            enableParallelQuery = if (!isWarpPlus && (domesticDns.size + remoteDns.size) > 2) true else null
+            enableParallelQuery = if (isWarpPlus || isDnsTunnel) null else MmkvManager.decodeSettingsBool(AppConfig.PREF_DNS_PARALLEL_QUERY, (domesticDns.size + remoteDns.size) > 2),
+            serveStale = if (isWarpPlus || isDnsTunnel) null else MmkvManager.decodeSettingsBool(AppConfig.PREF_DNS_SERVE_STALE, false)
         )
 
         if (MspManager.isDirectRuntimeActive(configContext.context, configContext.guid)) {
@@ -1502,7 +1510,7 @@ object CoreConfigManager {
             .flatMap { it.domain.asSequence() }
             .any { it == AppConfig.GEOSITE_CN }
 
-        if (!isCnRoutingMode) {
+        if (!isCnRoutingMode || !MmkvManager.decodeSettingsBool(AppConfig.PREF_DNS_VALIDATE_REGION, true)) {
             return emptyList()
         }
 

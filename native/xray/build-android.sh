@@ -3,7 +3,7 @@ set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source_url="https://github.com/patterniha/AndroidLibXrayLite.git"
-source_commit="faad7a00ee2934ac101a677681523f6375b27f86"
+source_commit="5e9570a3f30a02788e43caffb94f6172316a8dfd"
 gomobile_version="v0.0.0-20261011034528-197770444867"
 ndk_version="29.0.14206865"
 

@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="action_back">返回</string>
+    <string name="action_clear">清除</string>
+    <string name="action_exit">退出</string>
+    <string name="action_more">更多</string>
+    <string name="connection_connected_tv">已連線</string>
+<string name="summary_dns_parallel_query">Query multiple DNS servers in parallel and use the fastest response.</string>
+    <string name="summary_dns_serve_stale">When enabled, reduces DNS lookup waits; expired results are still used while the latest result is fetched.</string>
+
+    <string name="summary_pref_dns_validate_region">Check the region of local DNS results and fall back to remote DNS on mismatch.</string>
+
+    <string name="summary_system_vpn_settings">開啟 Android VPN 設定，設定永遠開啟的 VPN（若此裝置支援）。</string>
+    <string name="title_dns_parallel_query">DNS Parallel Query</string>
+    <string name="title_dns_serve_stale">DNS Serve Stale</string>
+    <string name="title_pref_dns_validate_region">Validate Region</string>
+    <string name="title_pref_hysteria_port_hopping_interval">連接埠跳躍間隔 (秒或最小值-最大值)</string>
+    <string name="title_system_vpn_settings">系統 VPN 設定</string>
+    <string name="toast_system_vpn_settings_unavailable">系統 VPN 設定無法使用。</string>
+
+
+    </resources>

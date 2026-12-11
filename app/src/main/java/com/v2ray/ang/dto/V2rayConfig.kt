@@ -72,6 +72,7 @@ data class V2rayConfig(
         var mux: MuxBean? = MuxBean(false),
         var targetStrategy: String? = null
     ) {
+        @Transient var rawOutbound: com.google.gson.JsonObject? = null
         data class OutSettingsBean(
             /*Common */
             var address: Any? = null,
@@ -116,11 +117,13 @@ data class V2rayConfig(
             var method: String? = null,
             /** Xray MASQUE transport settings. */
             var masqueSettings: Any? = null,
+            var rawSettings: TcpSettingsBean? = null,
             var tcpSettings: TcpSettingsBean? = null,
             var kcpSettings: KcpSettingsBean? = null,
             var wsSettings: WsSettingsBean? = null,
             var httpupgradeSettings: HttpupgradeSettingsBean? = null,
             var xhttpSettings: XhttpSettingsBean? = null,
+            var xdriveSettings: com.google.gson.JsonObject? = null,
             var httpSettings: HttpSettingsBean? = null,
             var tlsSettings: TlsSettingsBean? = null,
             var quicSettings: QuicSettingBean? = null,
@@ -205,6 +208,7 @@ data class V2rayConfig(
                 var mark: Int? = null,
                 var dialerProxy: String? = null,
                 var domainStrategy: String? = null,
+                var addressPortStrategy: String? = null,
                 var happyEyeballs: HappyEyeballsBean? = null,
             )
 
@@ -230,6 +234,10 @@ data class V2rayConfig(
                 var echConfigList: String? = null,
                 var verifyPeerCertByName: String? = null,
                 var pinnedPeerCertSha256: String? = null,
+                val rejectUnknownSni: Boolean? = null,
+                val curvePreferences: List<String>? = null,
+                val echSockopt: SockoptBean? = null,
+                val useSystemCA: Boolean? = null,
                 // REALITY settings
                 var publicKey: String? = null,
                 var shortId: String? = null,
@@ -252,6 +260,13 @@ data class V2rayConfig(
                 var idle_timeout: Int? = null,
                 var health_check_timeout: Int? = null
             )
+
+            data class MasqueSettingsBean(
+                var host: String? = null, var path: String? = null,
+                var headers: Map<String, String>? = null, var warp: WarpBean? = null,
+            ) {
+                data class WarpBean(val privateKey: String, val publicKey: String, val address: List<String>)
+            }
 
             data class HysteriaSettingsBean(
                 var version: Int,
@@ -279,7 +294,11 @@ data class V2rayConfig(
                         val maxSplit: String? = null,
                         // noise
                         val reset: Int? = null,
-                        val noise: List<NoiseMaskBean>? = null
+                        val noise: List<NoiseMaskBean>? = null,
+                        val packetSize: String? = null,
+                        val mode: String? = null,
+                        val interval: String? = null,
+                        val remotePorts: String? = null
                     ) {
                         data class NoiseMaskBean(
                             val rand: String? = null,
@@ -349,6 +368,8 @@ data class V2rayConfig(
         val disableCache: Boolean? = null,
         var queryStrategy: String? = null,
         val enableParallelQuery: Boolean? = null,
+        val serveStale: Boolean? = null,
+        val disableFallbackIfMatch: Boolean? = null,
         val tag: String? = null
     ) {
         data class ServersBean(

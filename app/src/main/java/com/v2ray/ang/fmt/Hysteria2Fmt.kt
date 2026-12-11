@@ -34,6 +34,9 @@ object Hysteria2Fmt : FmtBase() {
             getItemFormQuery(config, queryParam)
 
             config.security = queryParam["security"] ?: AppConfig.TLS
+            config.obfs = queryParam["obfs"]
+            config.minPacketSize = queryParam["minPacketSize"]
+            config.maxPacketSize = queryParam["maxPacketSize"]
             config.obfsPassword = queryParam["obfs-password"]
             config.portHopping = queryParam["mport"]
             config.pinnedCA256 = queryParam["pinSHA256"]
@@ -57,8 +60,12 @@ object Hysteria2Fmt : FmtBase() {
         config.alpn?.nullIfBlank()?.let { dicQuery["alpn"] = it }
         config.insecure.let { dicQuery["insecure"] = if (it == true) "1" else "0" }
 
-        if (config.obfsPassword.isNotNullEmpty()) {
-            dicQuery["obfs"] = "salamander"
+        if (config.obfsPassword.isNotNullEmpty() && !config.obfs.equals("none", true)) {
+            dicQuery["obfs"] = if (config.obfs.equals("gecko", true)) "gecko" else "salamander"
+            if (config.obfs.equals("gecko", true)) {
+                dicQuery["minPacketSize"] = config.minPacketSize ?: "512"
+                dicQuery["maxPacketSize"] = config.maxPacketSize ?: "1200"
+            }
             dicQuery["obfs-password"] = config.obfsPassword.orEmpty()
         }
         if (config.portHopping.isNotNullEmpty()) {

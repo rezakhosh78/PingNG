@@ -2,6 +2,8 @@ package com.v2ray.ang.ui.settings
 
 import android.app.Application
 import android.content.Intent
+import android.content.Context
+import com.v2ray.ang.util.Utils
 import android.provider.Settings
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -16,6 +18,14 @@ import kotlinx.coroutines.withContext
 class SettingsViewModel(application: Application) : BaseViewModel(application) {
     private val _systemVpnSettingsAvailable = MutableStateFlow(false)
     val systemVpnSettingsAvailable: StateFlow<Boolean> = _systemVpnSettingsAvailable.asStateFlow()
+
+    fun openModeHelp(context: Context) = Utils.openUri(context, AppConfig.APP_WIKI_MODE)
+
+    fun openSystemVpnSettings(context: Context) {
+        try { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+        catch (_: android.content.ActivityNotFoundException) { toastError(R.string.toast_system_vpn_settings_unavailable) }
+        catch (_: SecurityException) { toastError(R.string.toast_system_vpn_settings_unavailable) }
+    }
 
     fun refreshSystemVpnSettingsAvailability() {
         _systemVpnSettingsAvailable.value =

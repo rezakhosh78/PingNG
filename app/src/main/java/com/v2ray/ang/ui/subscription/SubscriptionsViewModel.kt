@@ -63,23 +63,24 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
         }
     }
 
-    fun updateSubscriptions() {
+    fun updateSubscriptions(subIds: List<String> = subscriptions.map { it.guid }) {
         val updateSubscription = MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)
         val autoTestAfterUpdateSubscription = MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)
 
         when {
             // If auto test is enabled, trigger background service for long-running task
-            autoTestAfterUpdateSubscription -> updateSubscriptionsMore()
+            autoTestAfterUpdateSubscription -> updateSubscriptionsMore(subIds)
             // If only update is enabled, perform local update with UI loading state
-            updateSubscription -> updateSubscriptionsOnly()
+            updateSubscription -> updateSubscriptionsOnly(subIds)
         }
     }
 
-    fun updateSubscriptionsOnly() {
+    fun updateSubscriptionsOnly(subIds: List<String> = subscriptions.map { it.guid }) {
         launchLoading {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    AngConfigManager.updateConfigViaSubAll()
+                    MmkvManager.decodeSubscriptions().filter { it.guid in subIds }
+                        .fold(com.v2ray.ang.dto.SubscriptionUpdateResult()) { total, entry -> total + AngConfigManager.updateConfigViaSub(entry) }
                 }
 
                 when {
@@ -105,10 +106,10 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
         }
     }
 
-    fun updateSubscriptionsMore() {
+    fun updateSubscriptionsMore(selectedIds: List<String> = subscriptions.map { it.guid }) {
         SettingsChangeManager.makeSetupGroupTab()
         val subIds = MmkvManager.decodeSubscriptions()
-            .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
+            .filter { it.guid in selectedIds && it.subscription.enabled && it.subscription.url.isNotEmpty() }
             .map { it.guid }
 
         if (subIds.isNotEmpty()) {

@@ -151,6 +151,7 @@ internal object DefaultProfileSeedFactory {
                 remarks = WARP_PLUS_REMARK
                 description = WarpPlusConfig.DESCRIPTION
                 proxyChainProfiles = "$innerRemark,$outerRemark"
+                proxyChainProfileList = listOf(innerRemark, outerRemark)
                 warpEndpointTestEnabled = true
                 warpEndpointTestMode = WarpPlusConfig.ENDPOINT_MODE_AUTO
                 autoScanEndpoint = true

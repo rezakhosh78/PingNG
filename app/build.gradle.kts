@@ -623,12 +623,12 @@ if (tasks.findByName("prepareKotlinBuildScriptModel") == null) {
 // The bundled AndroidLibXrayLite AAR is rebuilt from the pinned Xray-core fork
 // for Android API 24, retaining ServerLess FinalMask `merge` and `oob` support.
 val xrayAndroidLibVersion = providers.gradleProperty("XRAY_ANDROID_LIB_VERSION")
-    .orElse("26.11.1")
+    .orElse("26.11.12")
     .get()
 val xrayAndroidLibExpectedSha256 = providers.gradleProperty("XRAY_ANDROID_LIB_SHA256")
     .orElse(
-        if (xrayAndroidLibVersion == "26.11.1") {
-            "c5837bd50a048b5527d096faf88cbbca3db17048cfb7cc8eb3c05160a9815bd5"
+        if (xrayAndroidLibVersion == "26.11.12") {
+            "d99f5180b88eab44f1e34b2d68176715b3f774d28e753d04628d49ad7e30faf7"
         } else {
             ""
         },
@@ -812,10 +812,10 @@ android {
         applicationId = "com.pingng.android"
         minSdk = 24
         targetSdk = 37
-        // Keep ABI-specific APK codes stable at Pi55.
-        versionCode = 780
-        // PingNG Pi55 is synchronized with official v2rayNG 2.3.15.
-        versionName = "v2.3.15-Pi55"
+        // Preserve ABI-specific version-code scheme and increment for Pi56.
+        versionCode = 781
+        // PingNG Pi56 targets official v2rayNG 2.4.5.
+        versionName = "v2.4.5-Pi56"
         // Keep the bundled native engine version observable without calling a
         // native diagnostic entry point during tunnel startup. Some older
         // extracted libwg-go.so builds can panic from awgVersion() itself.
@@ -1139,6 +1139,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.tv.material)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coil.compose)

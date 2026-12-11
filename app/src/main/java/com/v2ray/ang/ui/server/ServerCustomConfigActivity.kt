@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 class ServerCustomConfigActivity : BaseComponentActivity() {
 
+    private val creationType by lazy { EConfigType.fromInt(intent.getIntExtra("createConfigType", EConfigType.CUSTOM.value)) }
     private val editGuid by lazy { intent.getStringExtra("guid").orEmpty() }
     private val isRunning by lazy {
         intent.getBooleanExtra("isRunning", false)
@@ -99,8 +100,15 @@ class ServerCustomConfigActivity : BaseComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val config = MmkvManager.decodeServerConfig(editGuid)
-        initialRemarks = config?.remarks ?: ""
-        initialContent = MmkvManager.decodeServerRaw(editGuid).orEmpty()
+        initialRemarks = config?.remarks ?: if (creationType == EConfigType.MASQUE) "MASQUE" else ""
+        initialContent = if (config?.configType == EConfigType.MASQUE) {
+            com.v2ray.ang.core.CoreOutboundBuilder.convert(config)?.let {
+                com.v2ray.ang.util.JsonUtil.toJsonPretty(it)
+            }.orEmpty()
+        } else config?.customOutboundJson ?: MmkvManager.decodeServerRaw(editGuid).orEmpty().ifBlank {
+            if (creationType == EConfigType.MASQUE) """{"protocol":"masque","settings":{"address":"","port":443},"streamSettings":{"method":"masque","security":"tls","tlsSettings":{"alpn":["h3"]},"masqueSettings":{"host":"","path":""}}}"""
+            else if (creationType == EConfigType.CUSTOM_OUTBOUND) """{"protocol":"freedom","settings":{}}""" else ""
+        }
         initialPsiphonEnabled = config?.psiphonEnabled == true
         initialTorEnabled = config?.torEnabled == true
         initialTorBridgeMode = config?.torBridgeMode.orEmpty().ifBlank { "auto" }
@@ -158,7 +166,10 @@ class ServerCustomConfigActivity : BaseComponentActivity() {
         }
 
         val parsedProfile = try {
-            CustomFmt.parse(content)
+            val originalType = MmkvManager.decodeServerConfig(editGuid)?.configType ?: creationType
+            if (originalType == EConfigType.CUSTOM_OUTBOUND || originalType == EConfigType.MASQUE) {
+                com.v2ray.ang.fmt.CustomOutboundFmt.parse(content)
+            } else CustomFmt.parse(content)
         } catch (e: Exception) {
             LogUtil.e(
                 AppConfig.TAG,
@@ -177,14 +188,17 @@ class ServerCustomConfigActivity : BaseComponentActivity() {
             return false
         }
 
-        val config =
-            MmkvManager.decodeServerConfig(editGuid)
-                ?: ProfileItem.create(EConfigType.CUSTOM)
-        val originalConfig = config.copy()
+        val originalConfig = MmkvManager.decodeServerConfig(editGuid)
+            ?: ProfileItem.create(EConfigType.CUSTOM)
+        val config = originalConfig.copy(configType = parsedProfile?.configType ?: originalConfig.configType)
+        if (editGuid.isBlank()) config.subscriptionId = intent.getStringExtra("subscriptionId").orEmpty()
 
         config.remarks =
             remarks.ifEmpty { parsedProfile?.remarks.orEmpty() }
 
+        if (parsedProfile?.configType == EConfigType.CUSTOM_OUTBOUND) {
+            config.customOutboundJson = parsedProfile.customOutboundJson
+        }
         config.server = parsedProfile?.server
         config.serverPort = parsedProfile?.serverPort
         config.psiphonEnabled = psiphonEnabled

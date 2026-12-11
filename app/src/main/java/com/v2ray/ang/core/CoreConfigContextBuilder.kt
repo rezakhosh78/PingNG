@@ -173,8 +173,7 @@ object CoreConfigContextBuilder {
                         }
                     }
                 }
-                .filter { it.server.isNotNullEmpty() }
-                .filter { Utils.isPureIpAddress(it.server!!) || Utils.isValidUrl(it.server!!) }
+                .filter { it.configType == EConfigType.CUSTOM_OUTBOUND || (!it.server.isNullOrBlank() && (Utils.isPureIpAddress(it.server!!) || Utils.isValidUrl(it.server!!))) }
                 .filter { !it.configType.isComplexType() }
                 .toList()
         } catch (e: Exception) {
@@ -184,16 +183,15 @@ object CoreConfigContextBuilder {
     }
 
     private fun resolveProxyChainProfiles(config: ProfileItem): List<ProfileItem> {
-        if (config.proxyChainProfiles.isNullOrBlank()) {
+        if (config.chainMemberRemarks().isEmpty()) {
             return listOf(config)
         }
 
         try {
-            return config.proxyChainProfiles.orEmpty().split(",")
+            return config.chainMemberRemarks()
                 .asSequence()
-                .mapNotNull { remark -> SettingsManager.getServerViaRemarks(remark) }
-                .filter { it.server.isNotNullEmpty() }
-                .filter { Utils.isPureIpAddress(it.server!!) || Utils.isValidUrl(it.server!!) }
+                .mapNotNull { remark -> SettingsManager.getServerViaRemarks(remark, config.subscriptionId) }
+                .filter { it.configType == EConfigType.CUSTOM_OUTBOUND || (!it.server.isNullOrBlank() && (Utils.isPureIpAddress(it.server!!) || Utils.isValidUrl(it.server!!))) }
                 .filter { !it.configType.isComplexType() }
                 // The stored order is the dial order: the first hop carries user
                 // traffic and dials the next hop through sockopt.dialerProxy.

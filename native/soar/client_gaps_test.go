@@ -178,8 +178,8 @@ func TestManualResolverScannerUsesConcurrencyPaceAndHealthyTarget(t *testing.T) 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	eph, _ := ecdh.X25519().GenerateKey(rand.Reader)
-	cs := &clientSession{eph: eph, ready: make(chan struct{}), established: true, sid: 1}
-	c.sess = cs
+	cs := establish(c)
+	cs.eph = eph
 	t0 := time.Now()
 	c.sendManualHelloLocked(cs, t0)
 	if len(c.pending) != 1 {

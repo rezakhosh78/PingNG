@@ -73,6 +73,7 @@ import com.v2ray.ang.ui.server.ServerCustomConfigActivity
 import com.v2ray.ang.ui.server.ServerGroupActivity
 import com.v2ray.ang.ui.server.ServerHttpActivity
 import com.v2ray.ang.ui.server.ServerHysteria2Activity
+import com.v2ray.ang.ui.server.ServerMasqueActivity
 import com.v2ray.ang.ui.server.ServerProxyChainActivity
 import com.v2ray.ang.ui.server.ServerShadowsocksActivity
 import com.v2ray.ang.ui.server.ServerSocksActivity
@@ -112,7 +113,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
-class MainActivity : HelperBaseComponentActivity() {
+open class MainActivity : HelperBaseComponentActivity() {
 
     private var desyncTunerJob: Job? = null
     private var warpEndpointTestJob: Job? = null
@@ -285,14 +286,15 @@ class MainActivity : HelperBaseComponentActivity() {
             val guid = openVpnCredentialPrompt?.guid
             if (uri != null && !guid.isNullOrBlank()) importOpenVpnIdentity(uri, guid)
         }
-        MainScreen(
+        MainContent(
             mainViewModel = mainViewModel,
-            onInstallAppUpdate = ::requestInstallAppUpdate,
             onAction = { action ->
                 when (action) {
+                    MainAction.Exit -> moveTaskToBack(false)
                     MainAction.ToggleService -> handleFabAction()
                     MainAction.StopService -> stopServiceFromButton()
                     MainAction.TestCurrentServer -> handleLayoutTestClick()
+                    MainAction.UpdateSubscriptionsMore -> settingsActivityLauncher.launch(Intent(this, SubSettingActivity::class.java).putExtra("showUpdateDialog", true))
                     MainAction.ImportQRcode -> importQRcode()
                     MainAction.ImportClipboard -> importClipboard()
                     MainAction.ImportConfigLocal -> importConfigLocal()
@@ -373,6 +375,15 @@ class MainActivity : HelperBaseComponentActivity() {
         }
     }
 
+    @Composable
+    protected open fun MainContent(mainViewModel: MainViewModel, onAction: (MainAction) -> Unit, onNavigate: (MainDestination) -> Unit) {
+        if (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) {
+            com.v2ray.ang.ui.tv.main.TvMainScreen(mainViewModel, onAction) { destination ->
+                if (destination == MainDestination.Settings) launchSettingsScreen(Intent(this, com.v2ray.ang.ui.tv.settings.TvSettingsActivity::class.java)) else onNavigate(destination)
+            }
+        } else MainScreen(mainViewModel, ::requestInstallAppUpdate, onAction, onNavigate)
+    }
+
     private fun shareToClipboard(guid: String): Boolean =
         AngConfigManager.share2Clipboard(this, guid) == 0
 
@@ -395,6 +406,8 @@ class MainActivity : HelperBaseComponentActivity() {
         pendingDnsFullConfigExportGuid = guid
         fullDnsConfigExportLauncher.launch(DnsFullConfigCodec.suggestedFileName(profile))
     }
+
+    protected fun launchSettingsScreen(intent: Intent) { settingsActivityLauncher.launch(intent) }
 
     private fun navigateTo(destination: MainDestination) {
         val intent = when (destination) {
@@ -425,6 +438,7 @@ class MainActivity : HelperBaseComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        mainViewModel.reloadServerList()
         intent.getStringExtra(EXTRA_MSP_CONNECT_GUID)?.takeIf(String::isNotBlank)?.let { guid ->
             launchMspConnectIntent(guid)
         }
@@ -1203,6 +1217,10 @@ class MainActivity : HelperBaseComponentActivity() {
             EConfigType.TROJAN.value -> Intent(this, ServerTrojanActivity::class.java)
             EConfigType.WIREGUARD.value -> Intent(this, ServerWireguardActivity::class.java)
             EConfigType.HYSTERIA2.value -> Intent(this, ServerHysteria2Activity::class.java)
+            EConfigType.MASQUE.value -> Intent(this, ServerMasqueActivity::class.java)
+            EConfigType.CUSTOM_OUTBOUND.value -> Intent(this, ServerCustomConfigActivity::class.java).apply {
+                putExtra("createConfigType", createConfigType)
+            }
             else -> Intent(this, ServerHttpActivity::class.java).apply {
                 putExtra("createConfigType", createConfigType)
             }
@@ -1364,7 +1382,8 @@ class MainActivity : HelperBaseComponentActivity() {
 
     private fun editServer(guid: String, profile: ProfileItem) {
         val activityClass = when (profile.configType) {
-            EConfigType.CUSTOM -> ServerCustomConfigActivity::class.java
+            EConfigType.CUSTOM, EConfigType.CUSTOM_OUTBOUND -> ServerCustomConfigActivity::class.java
+            EConfigType.MASQUE -> ServerMasqueActivity::class.java
             EConfigType.POLICYGROUP -> ServerGroupActivity::class.java
             EConfigType.PROXYCHAIN -> if (isWarpInWarpProfile(guid, profile)) {
                 WarpInWarpActivity::class.java
@@ -1406,7 +1425,7 @@ class MainActivity : HelperBaseComponentActivity() {
         // editor instead of the WARP Plus editor.
         if (WarpPlusConfig.isDescription(profile.description)) return true
 
-        return profile.proxyChainProfiles.orEmpty().split(",")
+        return profile.chainMemberRemarks()
             .map(String::trim)
             .filter(String::isNotBlank)
             .mapNotNull { SettingsManager.getServerViaRemarks(it) }

@@ -316,7 +316,7 @@ class WarpInWarpActivity : BaseComponentActivity() {
         initialAutoScanEndpoint = parent?.autoScanEndpoint
             ?: (initialEndpointTestMode != WarpPlusConfig.ENDPOINT_MODE_CUSTOM)
         initialRegistrationProxyGuid = WarpRegistrationProxy.normalizeSelection(parent?.warpRegistrationProxyGuid)
-        val childRemarks = parent?.proxyChainProfiles.orEmpty().split(",")
+        val childRemarks = parent?.chainMemberRemarks().orEmpty()
             .map(String::trim).filter(String::isNotBlank)
         val children = childRemarks.mapNotNull { remark ->
             SettingsManager.getServerViaRemarks(remark)?.let { profile ->
@@ -351,7 +351,7 @@ class WarpInWarpActivity : BaseComponentActivity() {
     }
 
     private fun findChainChild(parent: ProfileItem, index: Int): ProfileItem? =
-        parent.proxyChainProfiles.orEmpty().split(",").map(String::trim)
+        parent.chainMemberRemarks().map(String::trim)
             .filter(String::isNotBlank).getOrNull(index)
             ?.let { SettingsManager.getServerViaRemarks(it) }
 
@@ -909,6 +909,7 @@ class WarpInWarpActivity : BaseComponentActivity() {
             // CoreConfigManager links each hop to the next one with
             // dialerProxy, so the effective topology is inner -> outer.
             proxyChainProfiles = "$innerRemark,$outerRemark"
+                proxyChainProfileList = listOf(innerRemark, outerRemark)
             description = WarpPlusConfig.DESCRIPTION
             warpRegistrationProxyGuid = registrationProxyGuid
             warpEndpointTestEnabled = true

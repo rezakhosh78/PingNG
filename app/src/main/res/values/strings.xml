@@ -272,6 +272,7 @@
     <string name="server_lab_request_host_h2">h2 host</string>
     <string name="server_lab_request_host_quic">QUIC security</string>
     <string name="server_lab_request_host_grpc">gRPC Authority</string>
+    <string name="server_lab_request_host_masque">MASQUE host</string>
     <string name="server_lab_path">path</string>
     <string name="server_lab_path_ws">ws path</string>
     <string name="server_lab_path_httpupgrade">httpupgrade path</string>
@@ -280,6 +281,7 @@
     <string name="server_lab_path_quic">QUIC key</string>
     <string name="server_lab_path_kcp">kcp seed</string>
     <string name="server_lab_path_grpc">gRPC serviceName</string>
+    <string name="server_lab_path_masque">MASQUE path</string>
     <string name="server_lab_stream_security" translatable="false">TLS</string>
     <string name="server_lab_stream_fingerprint">Fingerprint</string>
     <string name="server_lab_stream_alpn" translatable="false">ALPN</string>
@@ -302,6 +304,10 @@
     <string name="server_lab_secret_key">SecretKey</string>
     <string name="server_lab_reserved">Reserved (optional, separated by commas)</string>
     <string name="server_lab_local_address">Local address (optional IPv4/IPv6, separated by commas)</string>
+    <string name="server_lab_local_address_hint">If empty, defaults to %1$s. IPv6 addresses are used only when IPv6 is enabled.</string>
+    <string name="server_lab_masque_warp_settings">WARP</string>
+    <string name="server_lab_masque_warp_private_key">WARP PrivateKey</string>
+    <string name="server_lab_masque_warp_public_key">WARP PublicKey</string>
     <string name="server_lab_local_mtu">MTU (optional, default 1420)</string>
     <string name="server_lab_remote_dns">remoteDNS (optional, comma-separated IPv4/IPv6)</string>
     <string name="server_lab_remote_dns_hint">If empty, defaults to %1$s. IPv6 addresses are used only when IPv6 is enabled.</string>
@@ -975,4 +981,22 @@
     <string name="pingng_msp_isp_search">Search ISP</string>
     <string name="pingng_msp_isp_no_matches">No matching ISP was found.</string>
     <string name="pingng_msp_bottom_scanning">MSP scan: %1$d/%2$d · found %3$d</string>
+    <string name="title_settings_dns_group">DNS Settings</string>
+    <string name="title_settings_local_proxy_group">Local Proxy &amp; Sharing</string>
+    <string name="title_settings_http_proxy_group">Upstream HTTP Proxy</string>
+    <string name="title_settings_routing_group">Network &amp; Routing</string>
+    <string name="title_settings_diagnostics_group">Testing &amp; Diagnostics</string>
+    <string name="pingng_import_masque">MASQUE (standard)</string>
+    <string name="pingng_import_custom_outbound">Custom outbound JSON</string>
+    <string name="pingng_global_hop_interval">Global Hysteria2 port hopping interval</string>
+    <string name="pingng_sync_xdrive_service">XDrive service</string>
+    <string name="pingng_sync_xdrive_secrets">XDrive secrets</string>
+    <string name="pingng_sync_xdrive_extra">XDrive extra JSON</string>
+    <string name="pingng_sync_gecko_obfs">Obfuscation</string>
+    <string name="pingng_sync_gecko_min">Minimum packet size</string>
+    <string name="pingng_sync_gecko_max">Maximum packet size</string>
+    <string name="pingng_sync_dns_validate">Validate DNS region</string>
+    <string name="pingng_sync_dns_parallel">Parallel DNS queries</string>
+    <string name="pingng_sync_dns_stale">Serve stale DNS cache</string>
+    <string name="pingng_update_sub_more">Update subscriptions (more)</string>
 </resources>

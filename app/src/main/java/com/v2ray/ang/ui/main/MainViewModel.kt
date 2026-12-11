@@ -547,9 +547,20 @@ class MainViewModel(
     private fun currentServers(): List<ServersCache> =
         mutableServersForGroup(uiState.value.selectedGroupId).value
 
+    suspend fun awaitInitialProfilePage() { initialPageReady.await() }
+
     // ---------- Action handler ----------
     fun onAction(action: MainAction) {
         when (action) {
+            MainAction.Exit -> Unit // Activity owns navigation.
+            is MainAction.MoveServer -> {
+                if (action.groupId.isNotEmpty() && keywordFilter.isEmpty() && filterJob?.isActive != true) {
+                    val servers = mutableServersForGroup(action.groupId).value
+                    val from = servers.indexOfFirst { it.guid == action.fromGuid }
+                    val to = servers.indexOfFirst { it.guid == action.toGuid }
+                    if (from >= 0 && to >= 0) moveServer(action.groupId, from, to)
+                }
+            }
             MainAction.Initialize -> initialize()
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
@@ -589,9 +600,10 @@ class MainViewModel(
             )
             is MainAction.LocateHandled -> consumeLocateTarget(action.target)
             is MainAction.ShareQRCode -> {
+                _uiState.update { it.copy(qrLoading = true) }
                 viewModelScope.launch(defaultDispatcher) {
                     val bitmap = dataSource.share2QRCode(action.guid)
-                    _uiState.update { it.copy(shareQRCodeBitmap = bitmap) }
+                    _uiState.update { it.copy(shareQRCodeBitmap = bitmap, qrLoading = false) }
                     if (bitmap == null) toastError(R.string.toast_failure)
                 }
             }
@@ -625,7 +637,7 @@ class MainViewModel(
                 // Handled by Activity via its onAction lambda
             }
             MainAction.AddMasterDns, MainAction.AddDnstt, MainAction.AddSoar -> Unit // The editor is opened by MainActivity.
-            MainAction.AddPsiphon -> Unit
+            MainAction.AddPsiphon, MainAction.UpdateSubscriptionsMore -> Unit
         }
     }
 
@@ -1138,6 +1150,7 @@ class MainViewModel(
                     sortByTestResultsInternal()
                     cacheMutex.withLock { groupDataCache.clear() }
                     setupGroupTab(forceRefresh = true)
+                    _uiState.update { it.copy(scrollAfterSort = it.scrollAfterSort + 1) }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
@@ -1203,6 +1216,7 @@ class MainViewModel(
     fun filterConfig(keyword: String) {
         if (keyword == keywordFilter) return
         keywordFilter = keyword
+        _uiState.update { it.copy(searchQuery = keyword) }
         filterJob?.cancel()
         filterJob = viewModelScope.launch(defaultDispatcher) {
             delay(300)
