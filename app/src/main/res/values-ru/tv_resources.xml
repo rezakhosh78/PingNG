@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="action_back">Назад</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_exit">Выход</string>
+    <string name="action_more">Ещё</string>
+    <string name="connection_connected_tv">Соединено</string>
+<string name="summary_dns_parallel_query">Выполнение запросов к нескольким серверам DNS параллельно и использование самого быстрого ответа</string>
+    <string name="summary_dns_serve_stale">Если включено, время ожидания поиска DNS сокращается: просроченные результаты по-прежнему используются, пока выполняется получение последнего результата</string>
+
+    <string name="summary_pref_dns_validate_region">Проверка региона результатов локального сервера DNS и переключение на удалённый в случае несоответствия</string>
+
+    <string name="summary_system_vpn_settings">Открыть настройки VPN в Android для включения постоянного VPN-подключения, если устройство его поддерживает</string>
+    <string name="title_dns_parallel_query">Параллельный запрос DNS</string>
+    <string name="title_dns_serve_stale">Устаревание DNS</string>
+    <string name="title_pref_dns_validate_region">Проверять регион</string>
+    <string name="title_pref_hysteria_port_hopping_interval">Интервал смены порта (секунды или от — до)</string>
+    <string name="title_system_vpn_settings">Системные настройки VPN</string>
+    <string name="toast_system_vpn_settings_unavailable">Системные настройки VPN недоступны.</string>
+
+
+    </resources>
