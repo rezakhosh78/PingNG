@@ -342,14 +342,8 @@
     <string name="title_del_config_count">Excluir %d configurações</string>
     <string name="title_import_config_count">Importar %d configurações</string>
     <string name="title_export_config_count">Exportar %d configurações</string>
-    <plurals name="title_update_config_count">
-        <item quantity="one">%1$d configuração atualizada</item>
-        <item quantity="other">%1$d configurações atualizadas</item>
-    </plurals>
-    <plurals name="title_update_asset_count">
-        <item quantity="one">%1$d arquivo de recurso atualizado</item>
-        <item quantity="other">%1$d arquivos de recurso atualizados</item>
-    </plurals>
+    <string name="title_update_config_count">%1$d configurações atualizadas</string>
+    <string name="title_update_asset_count">%1$d arquivos de recurso atualizados</string>
     <string name="title_update_subscription_result">%1$d configurações atualizadas (%2$d com sucesso, %3$d falharam, %4$d ignoradas)</string>
     <string name="title_update_subscription_no_subscription">Nenhuma assinatura</string>
     <string name="toast_server_not_found_in_group">Servidor selecionado não encontrado no grupo atual</string>
