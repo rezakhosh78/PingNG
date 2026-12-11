@@ -1,0 +1,13 @@
+=== RUN   TestPi56ConfigCompatibility
+=== RUN   TestPi56ConfigCompatibility/masque
+=== RUN   TestPi56ConfigCompatibility/vless
+=== RUN   TestPi56ConfigCompatibility/merge
+2026/12/11 05:22:23.592262 [Warning] common/errors: The feature WebSocket transport (with ALPN http/1.1, etc.) is deprecated, not recommended for using and might be removed. Please migrate to XHTTP H2 & H3 as soon as possible.
+=== RUN   TestPi56ConfigCompatibility/hy2
+--- PASS: TestPi56ConfigCompatibility (0.00s)
+    --- PASS: TestPi56ConfigCompatibility/masque (0.00s)
+    --- PASS: TestPi56ConfigCompatibility/vless (0.00s)
+    --- PASS: TestPi56ConfigCompatibility/merge (0.00s)
+    --- PASS: TestPi56ConfigCompatibility/hy2 (0.00s)
+PASS
+ok  	github.com/2dust/AndroidLibXrayLite	0.028s
