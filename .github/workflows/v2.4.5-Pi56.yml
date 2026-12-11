@@ -143,12 +143,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --licenses >/dev/null
-          sdkmanager --channel=3 \
-            "platforms;android-37" \
-            "build-tools;36.0.0" \
-            "cmake;3.22.1" \
-            "ndk;30.0.14904198"
+          android sdk install --canary platforms/android-37
+          android sdk install \
+            build-tools/36.0.0 \
+            cmake/3.22.1 \
+            ndk/30.0.14904198
 
       - name: Configure Android SDK path
         shell: bash
