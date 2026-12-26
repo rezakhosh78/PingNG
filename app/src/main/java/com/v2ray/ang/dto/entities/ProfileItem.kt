@@ -54,7 +54,8 @@ data class ProfileItem(
     var mspEnabled: Boolean = false,
     /** A standalone Psiphon profile boots directly and uses Psiphon as final egress. */
     var psiphonStandalone: Boolean = false,
-    /** Run compatible TLS-over-TCP profiles through the local Bepass SOCKS listener. */
+    var plusEnabled: Boolean = false,
+    var plusJson: String? = null,
     var bepassEnabled: Boolean = false,
     /** JSON-encoded user Bepass options; omitted fields use BepassSettings defaults. */
     var bepassSettingsJson: String? = null,
@@ -86,6 +87,13 @@ data class ProfileItem(
     var method: String? = null,
     var flow: String? = null,
     var username: String? = null,
+
+    var muxEnabled: Boolean? = null,
+    var muxMaxInnerConns: Int? = null,
+    var muxXudpMaxInnerConns: Int? = null,
+    var muxXudpProxyUDP443: String? = null,
+    var muxMaxReuseTimes: Int? = null,
+    var muxXudpMaxReuseTimes: Int? = null,
 
     var network: String? = null,
     var headerType: String? = null,

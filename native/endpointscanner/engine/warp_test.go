@@ -1454,3 +1454,42 @@ func TestIsLoaderArg(t *testing.T) {
 	}
 }
 
+
+func TestMasqueScanModes(t *testing.T) {
+	ips := []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")}
+	run := protoRun{kindMASQUEH2, protoMASQUEH2}
+	fast := options{portScanMode: "first-reachable"}
+	if got := scanTargets(run, fast, ips, masqueEndpointPorts); len(got) != 2 || got[0].port != 0 {
+		t.Fatalf("fast: %v", got)
+	}
+	fast.port = 443
+	if got := scanTargets(run, fast, ips, []int{443}); len(got) != 2 || got[0].port != 443 {
+		t.Fatalf("pinned: %v", got)
+	}
+	standard := options{portScanMode: "all-open-ports", sweepPorts: sweepOpen}
+	if got := scanTargets(run, standard, ips, []int{443, 8443}); len(got) != 4 || got[1].port != 8443 {
+		t.Fatalf("standard: %v", got)
+	}
+	full := options{portScanMode: "all-known-ports", sweepPorts: sweepAll}
+	if got := scanTargets(run, full, ips, masqueEndpointPorts); len(got) != 2*len(masqueEndpointPorts) {
+		t.Fatalf("full: %v", got)
+	}
+}
+
+func TestH3AddressAndScanModes(t *testing.T) {
+	a := masqueAccount{IPv4: "192.0.2.4/32", IPv6: "2001:db8::4/128"}
+	addrs, err := a.localAddrs()
+	if err != nil || len(addrs) != 2 || addrs[0].String() != "192.0.2.4" {
+		t.Fatalf("local addresses: %v %v", addrs, err)
+	}
+	run := protoRun{kindMASQUE, protoMASQUE}
+	ips := []netip.Addr{addrs[0]}
+	fast := scanTargets(run, options{portScanMode: "first-reachable"}, ips, masqueEndpointPorts)
+	if len(fast) != 1 || fast[0].port != 0 {
+		t.Fatalf("fast H3: %v", fast)
+	}
+	full := scanTargets(run, options{portScanMode: "all-known-ports", sweepPorts: sweepAll}, ips, masqueEndpointPorts)
+	if len(full) != len(masqueEndpointPorts) {
+		t.Fatalf("full H3: %v", full)
+	}
+}

@@ -84,16 +84,9 @@ class UserAssetUrlActivity : BaseComponentActivity() {
     private fun saveServer(remarks: String, url: String): Boolean {
         var assetItem = MmkvManager.decodeAsset(editAssetId)
         var assetId = editAssetId
-        if (assetItem != null) {
-            val file = extDir.resolve(assetItem.remarks)
-            if (file.exists()) {
-                try {
-                    file.delete()
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Failed to delete asset file: ${file.path}", e)
-                }
-            }
-        } else {
+        val oldName = assetItem?.remarks
+        val oldUrl = assetItem?.url
+        if (assetItem == null) {
             assetId = Utils.getUuid()
             assetItem = AssetUrlItem()
         }
@@ -115,7 +108,17 @@ class UserAssetUrlActivity : BaseComponentActivity() {
             return false
         }
 
-        MmkvManager.encodeAsset(assetId, assetItem)
+        if (remarks.contains('/') || remarks.contains('\\') || remarks in listOf(".", "..") ||
+            !MmkvManager.encodeAsset(assetId, assetItem)) {
+            toast(R.string.toast_failure)
+            return false
+        }
+        if (!oldName.isNullOrBlank() && (oldName != remarks || oldUrl != url)) {
+            runCatching {
+                val old = extDir.resolve(oldName)
+                if (old.canonicalFile.parentFile == extDir.canonicalFile && old.isFile) old.delete()
+            }
+        }
         toastSuccess(R.string.toast_success)
         finish()
         return true

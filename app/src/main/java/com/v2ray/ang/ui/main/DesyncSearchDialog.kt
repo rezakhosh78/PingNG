@@ -328,7 +328,6 @@ fun DesyncSearchDialog(
 private fun searchFamilyLabel(family: SearchFamily): Int = when (family) {
     SearchFamily.SPLIT -> R.string.pingng_desync_family_split
     SearchFamily.DISORDER -> R.string.pingng_desync_family_disorder
-    SearchFamily.FAKE_SNI -> R.string.pingng_desync_family_fake_sni
     SearchFamily.OUT_OF_BAND -> R.string.pingng_desync_family_out_of_band
     SearchFamily.DISORDER_OUT_OF_BAND -> R.string.pingng_desync_family_disorder_out_of_band
     SearchFamily.ALL -> R.string.pingng_desync_family_all

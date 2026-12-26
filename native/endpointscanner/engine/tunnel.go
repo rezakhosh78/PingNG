@@ -21,6 +21,7 @@ import (
 )
 
 type ipStack struct {
+	verifiedHandshake *atomic.Bool // Shared per Android H3 scan.
 	tnet   *netstack.Net
 	client *http.Client
 }
@@ -118,13 +119,25 @@ type probeTarget struct {
 	port int // 0 means "try the tunnel's whole port list"
 }
 
+// Keep the legacy per-port MASQUE default for callers without an explicit mode.
+func scanTargets(run protoRun, opts options, ips []netip.Addr, ports []int) []probeTarget {
+	if run.isMASQUE() && opts.portScanMode != "" && opts.sweepPorts == "" && opts.port == 0 {
+		return firstReachableTargets(ips)
+	}
+	return probeTargets(run, opts.sweepPorts != "", ips, ports)
+}
+
+func firstReachableTargets(ips []netip.Addr) []probeTarget {
+	targets := make([]probeTarget, len(ips))
+	for i, ip := range ips {
+		targets[i] = probeTarget{ip: ip}
+	}
+	return targets
+}
+
 func probeTargets(run protoRun, perPort bool, ips []netip.Addr, ports []int) []probeTarget {
 	if !run.isMASQUE() && !perPort {
-		targets := make([]probeTarget, len(ips))
-		for i, ip := range ips {
-			targets[i] = probeTarget{ip: ip}
-		}
-		return targets
+		return firstReachableTargets(ips)
 	}
 	targets := make([]probeTarget, 0, len(ips)*len(ports))
 	for _, ip := range ips {
@@ -170,6 +183,21 @@ func probeEndpoint(ctx context.Context, t tunnel, endpoint string, timeout time.
 		return metaResult{}, 0, 0, false, false
 	}
 	st := t.stack()
+	if st.verifiedHandshake != nil {
+		st.verifiedHandshake.Store(true)
+		// Measure the inner TCP connect, not ICMP to the outer Cloudflare IP.
+		// No host resolver or external metadata service is required.
+		probeCtx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		start := time.Now()
+		conn, err := st.tnet.DialContext(probeCtx, "tcp", "1.1.1.1:443")
+		if err != nil {
+			return metaResult{}, 0, 0, false, false
+		}
+		elapsed := time.Since(start)
+		conn.Close()
+		return metaResult{}, elapsed, 0, false, true
+	}
 
 	// find-junk only asks whether the peer comes up, and the durability ping
 	// already proves the tunnel passes data - the meta fetch adds nothing.

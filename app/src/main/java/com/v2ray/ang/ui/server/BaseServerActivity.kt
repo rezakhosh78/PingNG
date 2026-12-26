@@ -364,7 +364,15 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                 stringResource(R.string.server_lab_network),
                 state.network,
                 options.networkOptions,
-                { state.network = it }
+                { next ->
+                    val allowed = when (next) {
+                        NetworkType.TCP.type -> options.tcpHeaderOptions
+                        NetworkType.KCP.type -> options.kcpHeaderOptions
+                        else -> null
+                    }
+                    if (allowed != null && state.headerType !in allowed) state.headerType = "none"
+                    state.network = next
+                }
             )
 
             val headerOptions = when (state.network) {
@@ -798,6 +806,10 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         }
         if (!config.finalMask.isNullOrBlank() && JsonUtil.parseString(config.finalMask) == null) {
             toast(R.string.server_lab_final_mask)
+            return false
+        }
+        if (config.plusEnabled && !com.v2ray.ang.core.PlusRoute.valid(config)) {
+            android.widget.Toast.makeText(this, "SNI Spoofing Plus • Check SNI, timers and ports. Disable Desync, Bepass and other proxy layers.", android.widget.Toast.LENGTH_LONG).show()
             return false
         }
         if (config.bepassEnabled) {

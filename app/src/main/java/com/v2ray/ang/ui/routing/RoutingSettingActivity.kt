@@ -129,13 +129,14 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
     private fun importPredefined(type: RoutingType) {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                SettingsManager.resetRoutingRulesetsFromPresets(this@RoutingSettingActivity, type)
+                check(SettingsManager.resetRoutingRulesetsFromPresets(this@RoutingSettingActivity, type))
                 launch(Dispatchers.Main) {
                     viewModel.reload()
                     toastSuccess(R.string.toast_success)
                 }
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to import predefined ruleset", e)
+                withContext(Dispatchers.Main) { toastError(R.string.toast_failure) }
             }
         }
     }

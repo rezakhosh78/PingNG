@@ -149,11 +149,19 @@ func probePorts(ctx context.Context, run protoRun, ips []netip.Addr, ports []int
 			return
 		}
 		mu.Lock()
-		if len(open) == 0 {
+		// Different MASQUE peers can serve different UDP ports. Merge the
+		// sample instead of cancelling the other workers on the first hit.
+		if run.isMASQUE() {
+			for port := range found {
+				open[port] = true
+			}
+		} else if len(open) == 0 {
 			open = found
 		}
 		mu.Unlock()
-		cancel()
+		if !run.isMASQUE() {
+			cancel()
+		}
 	})
 	if err != nil {
 		return nil, err

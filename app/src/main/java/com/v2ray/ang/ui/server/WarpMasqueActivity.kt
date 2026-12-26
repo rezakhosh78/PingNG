@@ -17,7 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.v2ray.ang.core.MasqueTransport
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -107,14 +107,7 @@ class WarpMasqueActivity : BaseServerActivity() {
             WarpRegistrationProxy.AUTO_LABEL,
         )
         var endpoints by rememberSaveable {
-            val stored = initialConfig.warpMasqueEndpointCandidates?.trim()
-            mutableStateOf(
-                if (stored.isNullOrBlank() || stored == WarpMasqueConfig.LEGACY_DEFAULT_ENDPOINTS) {
-                    WarpMasqueConfig.DEFAULT_ENDPOINTS
-                } else {
-                    stored
-                },
-            )
+            mutableStateOf(WarpMasqueConfig.endpointList(initialConfig.warpMasqueEndpointCandidates, initialConfig.warpMasqueHttp2Enabled))
         }
         val editorEndpoint = remember(initialConfig) {
             WarpMasqueConfig.editorEndpoint(initialConfig)
@@ -129,7 +122,7 @@ class WarpMasqueActivity : BaseServerActivity() {
             mutableStateOf(initialConfig.warpMasqueDeviceName ?: WarpMasqueConfig.randomDeviceName())
         }
         var sni by rememberSaveable {
-            mutableStateOf(WarpMasqueConfig.normalizeSni(initialConfig.warpMasqueSni))
+            mutableStateOf(WarpMasqueConfig.transportSni(initialConfig.warpMasqueSni, initialConfig.warpMasqueHttp2Enabled))
         }
         var dns by rememberSaveable {
             mutableStateOf(initialConfig.warpMasqueDns ?: WarpMasqueConfig.DEFAULT_DNS)
@@ -137,8 +130,9 @@ class WarpMasqueActivity : BaseServerActivity() {
         var http2Enabled by rememberSaveable {
             mutableStateOf(initialConfig.warpMasqueHttp2Enabled ?: true)
         }
+        val transport = MasqueTransport.from(http2Enabled)
         var utlsFingerprint by rememberSaveable {
-            mutableStateOf(WarpMasqueUtls.normalize(initialConfig.warpMasqueUtlsFingerprint))
+            mutableStateOf(WarpMasqueUtls.normalize(initialConfig.warpMasqueUtlsFingerprint.takeIf { http2Enabled }))
         }
         val legacyUtlsLabel = stringResource(R.string.warp_masque_utls_legacy)
         val utlsOptions = remember(legacyUtlsLabel) {
@@ -180,18 +174,17 @@ class WarpMasqueActivity : BaseServerActivity() {
                 }.profile
                 val importedEndpoint = WarpMasqueConfig.editorEndpoint(imported)
                 remarks = imported.remarks
-                endpoints = imported.warpMasqueEndpointCandidates?.takeIf { it.isNotBlank() }
-                    ?: WarpMasqueConfig.DEFAULT_ENDPOINTS
+                endpoints = WarpMasqueConfig.endpointList(imported.warpMasqueEndpointCandidates, imported.warpMasqueHttp2Enabled)
                 primaryEndpoint = importedEndpoint.host
                 endpointPort = importedEndpoint.port.toString()
                 autoScanEndpoint = WarpMasqueConfig.shouldAutoScan(imported)
                 scannedCandidates = imported.awgEndpointCandidates.orEmpty()
                 deviceName = imported.warpMasqueDeviceName?.takeIf { it.isNotBlank() }
                     ?: WarpMasqueConfig.randomDeviceName()
-                sni = WarpMasqueConfig.normalizeSni(imported.warpMasqueSni)
+                sni = WarpMasqueConfig.transportSni(imported.warpMasqueSni, imported.warpMasqueHttp2Enabled)
                 dns = imported.warpMasqueDns?.takeIf { it.isNotBlank() } ?: WarpMasqueConfig.DEFAULT_DNS
                 http2Enabled = imported.warpMasqueHttp2Enabled ?: true
-                utlsFingerprint = WarpMasqueUtls.normalize(imported.warpMasqueUtlsFingerprint)
+                utlsFingerprint = WarpMasqueUtls.normalize(imported.warpMasqueUtlsFingerprint.takeIf { http2Enabled })
                 registrationProxyGuid = WarpRegistrationProxy.normalizeSelection(imported.warpRegistrationProxyGuid)
                 psiphon = imported.psiphonEnabled
                 tor = imported.torEnabled
@@ -281,6 +274,38 @@ class WarpMasqueActivity : BaseServerActivity() {
                     item { WarpCoreField(WarpCoreNavigation.MASQUE, ::switchWarpCore) }
                 }
                 item {
+                    FormDropdownField(
+                        label = "MASQUE transport",
+                        value = transport.label,
+                        options = MasqueTransport.values().map { it.label },
+                        onValueChange = { selected ->
+                            val h2 = selected == MasqueTransport.H2.label
+                            if (h2 != http2Enabled) {
+                                if (scanJob?.isActive == true) {
+                                    scanJob?.cancel()
+                                    EndpointScannerCli.cancelActiveScans()
+                                }
+                                AwgEndpointScanState.clear(scanGuid)
+                                scannedCandidates = ""
+                                endpoints = WarpMasqueConfig.endpointList(endpoints, h2)
+                                if (sni.isBlank() || sni == WarpMasqueConfig.DEFAULT_SNI || sni == WarpMasqueConfig.H3_SNI) {
+                                    sni = if (h2) WarpMasqueConfig.DEFAULT_SNI else WarpMasqueConfig.H3_SNI
+                                }
+                                if (autoScanEndpoint || primaryEndpoint == WarpMasqueConfig.DEFAULT_ENDPOINT ||
+                                    primaryEndpoint == WarpMasqueConfig.H3_PRIMARY) {
+                                    primaryEndpoint = if (h2) WarpMasqueConfig.DEFAULT_ENDPOINT else WarpMasqueConfig.H3_PRIMARY
+                                    endpointPort = WarpMasqueConfig.DEFAULT_PORT.toString()
+                                }
+                                http2Enabled = h2
+                                if (!h2) utlsFingerprint = WarpMasqueUtls.LEGACY
+                                if (remarks == "WARP MASQUE/H2" || remarks == "WARP MASQUE/H3") {
+                                    remarks = "WARP " + MasqueTransport.from(h2).group
+                                }
+                            }
+                        },
+                    )
+                }
+                item {
                     AutoScanEndpointSwitch(
                         checked = autoScanEndpoint,
                         onCheckedChange = { autoScanEndpoint = it },
@@ -291,20 +316,21 @@ class WarpMasqueActivity : BaseServerActivity() {
                         guid = scanGuid,
                         state = scanState,
                         scanInProgress = scanJob?.isActive == true,
-                        candidateGroups = listOf("MASQUE/H2" to candidateList),
-                        selectedEndpoints = mapOf("MASQUE/H2" to "${com.v2ray.ang.util.Utils.getIpv6Address(primaryEndpoint)}:$endpointPort"),
-                        showPortScanMode = false,
+                        candidateGroups = listOf(transport.group to candidateList),
+                        selectedEndpoints = mapOf(transport.group to "${com.v2ray.ang.util.Utils.getIpv6Address(primaryEndpoint)}:$endpointPort"),
                         onScan = { scanOptions ->
                             scanJob?.cancel()
                             EndpointScannerCli.cancelActiveScans()
                             AwgEndpointScanState.clear(scanGuid)
                             scanJob = scope.launch {
                                 try {
-                                    val found = EndpointScannerCli.scanMasqueH2Endpoints(
+                                    val found = EndpointScannerCli.scanMasqueEndpoints(
                                         this@WarpMasqueActivity,
                                         scanGuid,
                                         WarpMasqueConfig.normalizeSni(sni),
                                         scanOptions = scanOptions,
+                                        http2Enabled = transport == MasqueTransport.H2,
+                                        endpoints = endpoints,
                                     )
                                     scannedCandidates = EndpointScannerCli.encodeCandidates(found)
                                     val selectedEndpoint = found.first().endpoint
@@ -321,8 +347,15 @@ class WarpMasqueActivity : BaseServerActivity() {
                                 } catch (cancelled: CancellationException) {
                                     AwgEndpointScanState.clear(scanGuid)
                                     throw cancelled
-                                } catch (_: Throwable) {
-                                    AwgEndpointScanState.fail(scanGuid, "Endpoint scan failed")
+                                } catch (error: Throwable) {
+                                    val reason = when {
+                                        error is EndpointScannerCli.H3ScanFailure -> error.message.orEmpty()
+                                        error.message?.contains("no routable IPv6") == true -> "No routable IPv6 address"
+                                        error.message?.contains("account setup") == true -> "MASQUE account setup failed"
+                                        transport == MasqueTransport.H3 -> "No verified H3 tunnel. Check UDP, address family and SNI."
+                                        else -> "Endpoint scan failed"
+                                    }
+                                    AwgEndpointScanState.fail(scanGuid, reason)
                                 }
                             }
                         },
@@ -369,7 +402,7 @@ class WarpMasqueActivity : BaseServerActivity() {
                         label = "Primary endpoint",
                         value = primaryEndpoint,
                         onValueChange = { primaryEndpoint = it; autoScanEndpoint = false },
-                        placeholder = WarpMasqueConfig.DEFAULT_ENDPOINT,
+                        placeholder = if (http2Enabled) WarpMasqueConfig.DEFAULT_ENDPOINT else WarpMasqueConfig.H3_PRIMARY,
                         maxLines = 1,
                         keyboardType = KeyboardType.Uri,
                     )
@@ -386,15 +419,15 @@ class WarpMasqueActivity : BaseServerActivity() {
                 }
                 item {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text("MASQUE over HTTP/2", style = MaterialTheme.typography.titleMedium)
+                        Text("MASQUE over ${transport.label}", style = MaterialTheme.typography.titleMedium)
                     }
                 }
                 item {
                     FormTextField(
-                        label = "MASQUE endpoints",
+                        label = if (http2Enabled) "MASQUE endpoints" else "H3 scan addresses (IP or CIDR)",
                         value = endpoints,
                         onValueChange = { endpoints = it },
-                        placeholder = "162.159.198.0/24:443",
+                        placeholder = if (http2Enabled) "162.159.198.0/24:443" else WarpMasqueConfig.H3_ENDPOINTS,
                         maxLines = 4,
                     )
                 }
@@ -403,7 +436,7 @@ class WarpMasqueActivity : BaseServerActivity() {
                         label = "SNI",
                         value = sni,
                         onValueChange = { sni = it },
-                        placeholder = WarpMasqueConfig.DEFAULT_SNI,
+                        placeholder = if (http2Enabled) WarpMasqueConfig.DEFAULT_SNI else WarpMasqueConfig.H3_SNI,
                         maxLines = 1,
                     )
                 }
@@ -416,22 +449,7 @@ class WarpMasqueActivity : BaseServerActivity() {
                         maxLines = 2,
                     )
                 }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("HTTP/2", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        Switch(
-                            checked = http2Enabled,
-                            onCheckedChange = { enabled ->
-                                http2Enabled = enabled
-                                if (!enabled) utlsFingerprint = WarpMasqueUtls.LEGACY
-                            },
-                        )
-                    }
-                }
-                if (http2Enabled || utlsFingerprint.isNotBlank()) {
+                if (http2Enabled) {
                     item {
                         FormDropdownField(
                             label = stringResource(R.string.warp_masque_utls_label),
@@ -456,8 +474,8 @@ class WarpMasqueActivity : BaseServerActivity() {
                         region = psiphonRegion,
                         onEnabledChange = { psiphon = it; if (it) tor = false },
                         onTorEnabledChange = { tor = it; if (it) psiphon = false },
-                        enabledTitle = "Psiphon Over WARP MASQUE/H2",
-                        torEnabledTitle = "Tor Over WARP MASQUE/H2",
+                        enabledTitle = "Psiphon Over WARP ${transport.group}",
+                        torEnabledTitle = "Tor Over WARP ${transport.group}",
                         onRegionChange = { psiphonRegion = it },
                         mode = psiphonMode,
                         onModeChange = { psiphonMode = it },
@@ -469,96 +487,98 @@ class WarpMasqueActivity : BaseServerActivity() {
                         onCdnSetsChange = { psiphonCdnSets = it },
                     )
                 }
-                item {
-                    FormDropdownField(
-                        label = "Desync profile",
-                        value = desyncProfile,
-                        options = listOf(
-                            PingNgCompat.PROFILE_OFF,
-                            PingNgCompat.PROFILE_LIGHT,
-                            PingNgCompat.PROFILE_BALANCED,
-                            PingNgCompat.PROFILE_SEVERE,
-                            PingNgCompat.PROFILE_ADAPTIVE,
-                            PingNgCompat.PROFILE_CUSTOM,
-                        ),
-                        onValueChange = {
-                            desyncProfile = it
-                            desyncArgs = when (it) {
-                                PingNgCompat.PROFILE_OFF -> ""
-                                PingNgCompat.PROFILE_CUSTOM -> desyncArgs.ifBlank {
-                                    PingNgCompat.buildCustomArguments(PingNgCompat.CustomOptions())
-                                }
-                                else -> PingNgCompat.getPresetArguments(it)
-                            }
-                            persistDesyncValues(desyncProfile, desyncArgs)
-                        },
-                    )
-                }
-                item {
-                    Button(
-                        onClick = {
-                            val guid = editGuid.ifBlank {
-                                warpSearchDraftGuid ?: UUID.randomUUID().toString().also {
-                                    warpSearchDraftGuid = it
-                                }
-                            }
-                            val draft = initialConfig.copy(
-                                remarks = remarks.trim(),
-                                description = WarpMasqueConfig.DESCRIPTION,
-                                server = primaryEndpoint.trim(),
-                                serverPort = endpointPort,
-                                warpMasquePrimaryEndpoint = primaryEndpoint.trim(),
-                                warpMasqueEndpointPort = endpointPort.toIntOrNull(),
-                                warpMasqueEndpointMode = if (autoScanEndpoint) {
-                                    WarpMasqueConfig.ENDPOINT_MODE_AUTO
-                                } else {
-                                    WarpMasqueConfig.ENDPOINT_MODE_CUSTOM
-                                },
-                                warpMasqueEndpointCandidates = endpoints.trim(),
-                                warpMasqueDeviceName = deviceName.trim(),
-                                warpMasqueSni = sni.trim(),
-                                warpMasqueHttp2Enabled = http2Enabled,
-                                warpMasqueUtlsFingerprint = utlsFingerprint.ifBlank { null },
-                                warpMasqueDns = dns.trim(),
-                                pingNgProfile = desyncProfile,
-                                pingNgDesyncArgs = desyncArgs.trim().ifBlank { null },
-                                warpRegistrationProxyGuid = registrationProxyGuid,
-                            )
-                            MmkvManager.encodeServerConfig(guid, draft)
-                            desyncSearchGuid = guid
-                            showFindDesync = true
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Text(stringResource(R.string.pingng_find_desync_setting))
-                    }
-                }
-                if (desyncProfile == PingNgCompat.PROFILE_CUSTOM) {
+                if (http2Enabled) {
                     item {
-                        SmartDesyncArgumentsEditor(
-                            arguments = desyncArgs,
-                            onArgumentsChange = {
-                                desyncArgs = it
-                                persistDesyncValues(desyncProfile, desyncArgs)
-                            },
-                            onReset = {
-                                desyncProfile = PingNgCompat.PROFILE_OFF
-                                desyncArgs = ""
+                        FormDropdownField(
+                            label = "Desync profile",
+                            value = desyncProfile,
+                            options = listOf(
+                                PingNgCompat.PROFILE_OFF,
+                                PingNgCompat.PROFILE_LIGHT,
+                                PingNgCompat.PROFILE_BALANCED,
+                                PingNgCompat.PROFILE_SEVERE,
+                                PingNgCompat.PROFILE_ADAPTIVE,
+                                PingNgCompat.PROFILE_CUSTOM,
+                            ),
+                            onValueChange = {
+                                desyncProfile = it
+                                desyncArgs = when (it) {
+                                    PingNgCompat.PROFILE_OFF -> ""
+                                    PingNgCompat.PROFILE_CUSTOM -> desyncArgs.ifBlank {
+                                        PingNgCompat.buildCustomArguments(PingNgCompat.CustomOptions())
+                                    }
+                                    else -> PingNgCompat.getPresetArguments(it)
+                                }
                                 persistDesyncValues(desyncProfile, desyncArgs)
                             },
                         )
                     }
-                }
-                item {
-                    DesyncProfileJsonEditor(
-                        profile = desyncProfile,
-                        arguments = desyncArgs,
-                        onChange = { selectedProfile, arguments ->
-                            desyncProfile = selectedProfile
-                            desyncArgs = arguments
-                            persistDesyncValues(desyncProfile, desyncArgs)
-                        },
-                    )
+                    item {
+                        Button(
+                            onClick = {
+                                val guid = editGuid.ifBlank {
+                                    warpSearchDraftGuid ?: UUID.randomUUID().toString().also {
+                                        warpSearchDraftGuid = it
+                                    }
+                                }
+                                val draft = initialConfig.copy(
+                                    remarks = remarks.trim(),
+                                    description = WarpMasqueConfig.DESCRIPTION,
+                                    server = primaryEndpoint.trim(),
+                                    serverPort = endpointPort,
+                                    warpMasquePrimaryEndpoint = primaryEndpoint.trim(),
+                                    warpMasqueEndpointPort = endpointPort.toIntOrNull(),
+                                    warpMasqueEndpointMode = if (autoScanEndpoint) {
+                                        WarpMasqueConfig.ENDPOINT_MODE_AUTO
+                                    } else {
+                                        WarpMasqueConfig.ENDPOINT_MODE_CUSTOM
+                                    },
+                                    warpMasqueEndpointCandidates = endpoints.trim(),
+                                    warpMasqueDeviceName = deviceName.trim(),
+                                    warpMasqueSni = sni.trim(),
+                                    warpMasqueHttp2Enabled = http2Enabled,
+                                    warpMasqueUtlsFingerprint = utlsFingerprint.ifBlank { null },
+                                    warpMasqueDns = dns.trim(),
+                                    pingNgProfile = desyncProfile,
+                                    pingNgDesyncArgs = desyncArgs.trim().ifBlank { null },
+                                    warpRegistrationProxyGuid = registrationProxyGuid,
+                                )
+                                MmkvManager.encodeServerConfig(guid, draft)
+                                desyncSearchGuid = guid
+                                showFindDesync = true
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Text(stringResource(R.string.pingng_find_desync_setting))
+                        }
+                    }
+                    if (desyncProfile == PingNgCompat.PROFILE_CUSTOM) {
+                        item {
+                            SmartDesyncArgumentsEditor(
+                                arguments = desyncArgs,
+                                onArgumentsChange = {
+                                    desyncArgs = it
+                                    persistDesyncValues(desyncProfile, desyncArgs)
+                                },
+                                onReset = {
+                                    desyncProfile = PingNgCompat.PROFILE_OFF
+                                    desyncArgs = ""
+                                    persistDesyncValues(desyncProfile, desyncArgs)
+                                },
+                            )
+                        }
+                    }
+                    item {
+                        DesyncProfileJsonEditor(
+                            profile = desyncProfile,
+                            arguments = desyncArgs,
+                            onChange = { selectedProfile, arguments ->
+                                desyncProfile = selectedProfile
+                                desyncArgs = arguments
+                                persistDesyncValues(desyncProfile, desyncArgs)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -664,7 +684,7 @@ class WarpMasqueActivity : BaseServerActivity() {
                 "${com.v2ray.ang.util.Utils.getIpv6Address(primaryEndpoint.trim())}:$parsedEndpointPort"
             this.awgEndpointCandidates = scannedCandidates.ifBlank { null }
             this.warpMasqueDeviceName = deviceName.trim().ifBlank { WarpMasqueConfig.randomDeviceName() }
-            this.warpMasqueSni = WarpMasqueConfig.normalizeSni(sni)
+            this.warpMasqueSni = WarpMasqueConfig.transportSni(sni, http2Enabled)
             this.warpMasqueDns = dns.trim()
             this.warpMasqueHttp2Enabled = http2Enabled
             this.warpMasqueUtlsFingerprint = normalizedUtls.ifBlank { null }

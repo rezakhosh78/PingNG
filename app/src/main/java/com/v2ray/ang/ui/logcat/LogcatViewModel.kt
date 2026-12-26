@@ -31,8 +31,9 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
         launchLoading {
             try {
                 val command = arrayOf("logcat", "-d", "-v", "threadtime")
-                val process = Runtime.getRuntime().exec(command)
+                val process = ProcessBuilder(*command).redirectErrorStream(true).start()
                 val runtimeLogs = process.inputStream.bufferedReader().use { it.readLines() }.reversed()
+                if (process.waitFor() != 0) throw IOException("Logcat read failed")
                 val persistentLogs = PingNgDiagnostics.snapshot().asReversed()
 
                 logsetsAll.clear()
@@ -71,7 +72,7 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
             lst.add("logcat")
             lst.add("-c")
             val process = Runtime.getRuntime().exec(lst.toTypedArray())
-            process.waitFor()
+            if (process.waitFor() != 0) throw IOException("Logcat clear failed")
             PingNgDiagnostics.clear()
 
             logsetsAll.clear()

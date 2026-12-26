@@ -70,7 +70,10 @@ internal fun buildEndpointScanArguments(
     addAll(listOf(binaryPath, "scan", "-p", protocol, "-n", "3"))
     // Check that the tunnel continues to carry traffic after its handshake.
     if (protocol == "wg") add("-P")
-    addAll(scanOptions.toCliArguments(includePortScanMode = protocol != "masque-h2"))
+    if (protocol == "masque" && scanOptions.portScanMode == EndpointPortScanMode.ALL_KNOWN_PORTS) {
+        add("-full")
+    }
+    addAll(scanOptions.toCliArguments())
     addAll(listOf("-plain", "-no-report", "-a", accountFilePath))
     addAll(extraArguments)
 }
@@ -111,6 +114,17 @@ object EndpointScanSettings {
 
 /** Runs the pinned endpoint scanner as a separate process from the app's Go runtimes. */
 object EndpointScannerCli {
+    class H3ScanFailure(message: String) : IllegalStateException(message)
+
+    internal fun h3Failure(output: String): String = when {
+        "no routable IPv6" in output -> "H3 requires a routable IPv6 address. Try IPv4."
+        "PINGNG_H3_CONNECTED" in output -> "H3 connected, but the tunnel could not reach 1.1.1.1:443."
+        "PINGNG_H3_NO_SESSION" in output -> "No H3 session established. Check UDP access and MASQUE SNI."
+        "MASQUE device" in output || "masque account" in output -> "Check MASQUE registration and interface addresses."
+        "-target" in output -> "Check H3 scan addresses and CIDR prefixes."
+        else -> "H3 scanner stopped before verifying a tunnel."
+    }
+
     private const val EXECUTABLE_NAME = "libendpointscanner.so"
     private const val SCAN_TIMEOUT_MS = 4 * 60 * 1000L
     private const val SCAN_IDLE_TIMEOUT_MS = 40_000L
@@ -264,21 +278,27 @@ object EndpointScannerCli {
     ): EndpointCandidate = scanWireGuardEndpoints(context, account, onProgress).first()
 
     /** Registers and caches the separate MASQUE identity required for an H2 scan. */
-    suspend fun scanMasqueH2Endpoints(
+    suspend fun scanMasqueEndpoints(
         context: Context,
         profileId: String,
         sni: String?,
         scanOptions: EndpointScanOptions,
+        http2Enabled: Boolean?,
+        endpoints: String? = null,
         onProgress: suspend (String) -> Unit = {},
     ): List<EndpointCandidate> {
         val appContext = context.applicationContext
-        val normalizedSni = sni?.trim().orEmpty()
-        val requestKey = sharedScanKey("masque-h2", profileId, "$normalizedSni\u0000$scanOptions")
+        val normalizedSni = WarpMasqueConfig.transportSni(sni, http2Enabled)
+        val targets = if (http2Enabled == false) WarpMasqueConfig.h3Targets(
+            endpoints, scanOptions.ipFamily == EndpointIpFamily.IPV6
+        ) else ""
+        val transport = MasqueTransport.from(http2Enabled)
+        val requestKey = sharedScanKey(transport.protocol, profileId, "$normalizedSni\u0000$scanOptions\u0000$targets")
         return runSharedProtocolScan(
             context = appContext,
             requestKey = requestKey,
             stateGuid = profileId,
-            progressLabel = "MASQUE/H2",
+            progressLabel = transport.group,
             onProgress = onProgress,
         ) { report ->
             withContext(Dispatchers.IO) {
@@ -286,9 +306,11 @@ object EndpointScannerCli {
                 val workDir = File(appContext.noBackupFilesDir, "endpoint-scan").apply { mkdirs() }
                 val accountFile = File(workDir, "masque-${profileId.fileSafe()}.json")
                 ensureMasqueAccount(binary, workDir, accountFile)
-                val extraArguments = normalizedSni.takeIf { it.isNotBlank() }
-                    ?.let { listOf("-masque-sni", it) }.orEmpty()
-                runProtocolScan(binary, workDir, accountFile, "masque-h2", extraArguments, scanOptions, report)
+                val extraArguments = buildList {
+                    addAll(listOf("-masque-sni", normalizedSni))
+                    if (targets.isNotEmpty()) addAll(listOf("-target", targets))
+                }
+                runProtocolScan(binary, workDir, accountFile, transport.protocol, extraArguments, scanOptions, report)
             }
         }
     }
@@ -298,12 +320,13 @@ object EndpointScannerCli {
         profileId: String,
         sni: String?,
         onProgress: suspend (String) -> Unit = {},
-    ): List<EndpointCandidate> = scanMasqueH2Endpoints(
+    ): List<EndpointCandidate> = scanMasqueEndpoints(
         context,
         profileId,
         sni,
         EndpointScanOptions(),
-        onProgress,
+        true,
+        onProgress = onProgress,
     )
 
     suspend fun scanBestMasqueH2Endpoint(
@@ -418,7 +441,7 @@ object EndpointScannerCli {
         scanOptions: EndpointScanOptions,
         onProgress: suspend (String) -> Unit,
     ): List<EndpointCandidate> {
-        require(protocol == "wg" || protocol == "masque-h2")
+        require(protocol == "wg" || protocol == "masque-h2" || protocol == "masque")
         // Keep the scanner's plain event stream (and omit -best) so the UI can
         // show each reachable endpoint as it arrives, then let the user choose.
         val arguments = buildEndpointScanArguments(
@@ -438,7 +461,9 @@ object EndpointScannerCli {
             workDir,
             arguments,
             scanTimeoutMillis(scanOptions),
-            idleTimeoutMs = scanIdleTimeoutMillis(scanOptions),
+            idleTimeoutMs = if (protocol == "masque") {
+                maxOf(scanIdleTimeoutMillis(scanOptions), scanOptions.timeoutSeconds * 6_000L + 15_000L)
+            } else scanIdleTimeoutMillis(scanOptions),
         ) { raw ->
             val line = ansiEscape.replace(raw, "").trim()
             val endpointEvent = endpointEventPattern.matchEntire(line)
@@ -511,6 +536,7 @@ object EndpointScannerCli {
                 0 to "verified endpoints retained"
             }
         }
+        if (protocol == "masque" && candidates.isEmpty()) throw H3ScanFailure(h3Failure(result.second))
         check(result.first == 0 || candidates.isNotEmpty()) {
             val familyError = if (scanOptions.ipFamily == EndpointIpFamily.IPV6 &&
                 result.second.contains("no routable IPv6 address", ignoreCase = true)
@@ -530,11 +556,11 @@ object EndpointScannerCli {
         runCatching { accountFile.delete() }
         val result = runChild(
             workDir,
-            listOf(binary.absolutePath, "register", "-a", accountFile.absolutePath),
+            listOf(binary.absolutePath, "register", "-require-masque", "-a", accountFile.absolutePath),
             REGISTER_TIMEOUT_MS,
         )
         check(result.first == 0 && hasMasqueCredentials(accountFile)) {
-            "WARP H2 account setup failed (${result.first})"
+            "WARP MASQUE account setup failed (${result.first})"
         }
         restrictPrivateFile(accountFile)
     }
@@ -556,12 +582,12 @@ object EndpointScannerCli {
             runCatching { accountFile.delete() }
             val result = runChild(
                 workDir,
-                listOf(binary.absolutePath, "register", "-a", accountFile.absolutePath),
+                listOf(binary.absolutePath, "register", "-require-masque", "-a", accountFile.absolutePath),
                 REGISTER_TIMEOUT_MS,
                 registrationSocksPort = socksPort,
             )
             check(result.first == 0 && hasMasqueCredentials(accountFile)) {
-                "WARP H2 account setup failed (${result.first})"
+                "WARP MASQUE account setup failed (${result.first})"
             }
             restrictPrivateFile(accountFile)
         }

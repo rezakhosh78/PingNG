@@ -206,12 +206,8 @@ object PsiphonBridge {
                     add("settings", JsonObject().apply {
                         addProperty("version", "5")
                         addProperty("udp", false)
-                        add("servers", JsonArray().also { servers ->
-                            servers.add(JsonObject().apply {
-                                addProperty("address", "127.0.0.1")
-                                addProperty("port", finalSocksPort)
-                            })
-                        })
+                        addProperty("address", "127.0.0.1")
+                        addProperty("port", finalSocksPort)
                     })
                     // Keep the local Psiphon hop TCP-only and IPv4. This is
                     // especially important for WARP Plus where the generated
@@ -236,12 +232,8 @@ object PsiphonBridge {
                 add("settings", JsonObject().apply {
                     addProperty("version", "5")
                     addProperty("udp", true)
-                    add("servers", JsonArray().also { servers ->
-                        servers.add(JsonObject().apply {
-                            addProperty("address", "127.0.0.1")
-                            addProperty("port", udpGatewayPort)
-                        })
-                    })
+                    addProperty("address", "127.0.0.1")
+                    addProperty("port", udpGatewayPort)
                 })
                 add("streamSettings", JsonObject().apply {
                     addProperty("network", "tcp")

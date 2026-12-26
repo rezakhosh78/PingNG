@@ -69,11 +69,21 @@ data class V2rayConfig(
         var settings: OutSettingsBean? = null,
         var streamSettings: StreamSettingsBean? = null,
         val sendThrough: String? = null,
-        var mux: MuxBean? = MuxBean(false),
+        var mux: MuxBean? = null,
         var targetStrategy: String? = null
     ) {
         @Transient var rawOutbound: com.google.gson.JsonObject? = null
+        data class Multiplex(
+            var maxInnerConns: Int? = null,
+            var xudpMaxInnerConns: Int? = null,
+            var xudpProxyUDP443: String? = null,
+            var maxReuseTimes: Int? = null,
+            var xudpMaxReuseTimes: Int? = null
+        )
+
         data class OutSettingsBean(
+            var multiplex: Multiplex? = null,
+            var firewall: List<Map<String, Any>>? = null,
             /*Common */
             var address: Any? = null,
             var port: Int? = null,

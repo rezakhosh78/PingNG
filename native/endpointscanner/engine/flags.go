@@ -559,8 +559,6 @@ func validateBestBy(o *options) {
 	bestBy = o.bestBy
 }
 
-// -port pins a single port, and MASQUE already reports one result per port, so
-// neither combination has anything left to sweep.
 func validateSweepPorts(o options) {
 	if o.sweepPorts == "" {
 		return
@@ -571,10 +569,6 @@ func validateSweepPorts(o options) {
 	}
 	if o.port != 0 {
 		fmt.Fprintln(os.Stderr, "-sweep-ports and -port contradict each other: -port pins a single port")
-		os.Exit(2)
-	}
-	if o.proto == protoMASQUE || o.proto == protoMASQUEH2 {
-		fmt.Fprintf(os.Stderr, "-sweep-ports does not apply to -proto %s: every MASQUE port is already its own result\n", o.proto)
 		os.Exit(2)
 	}
 	sweepingPorts = true

@@ -151,7 +151,7 @@ object WarpShareCodec {
             warpMasqueSni = WarpMasqueConfig.normalizeSni(values["sni"])
             warpMasqueDns = values["dns"]
             warpMasqueHttp2Enabled = values["h2"].toBooleanOrNull()
-            warpMasqueUtlsFingerprint = WarpMasqueUtls.normalize(values["utls"])
+            warpMasqueUtlsFingerprint = WarpMasqueUtls.normalize(values["utls"].takeIf { warpMasqueHttp2Enabled != false })
             warpMasqueSocksBind = values["sb"]
             warpMasqueSocksPort = values["sp"]?.toIntOrNull()
             warpMasqueConfigJson = values["cfg"]

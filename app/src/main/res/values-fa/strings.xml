@@ -7,9 +7,9 @@
     <string name="endpoint_scan_ipv4">IPv4</string>
     <string name="endpoint_scan_ipv6">IPv6</string>
     <string name="endpoint_scan_port_mode">حالت اسکن پورت</string>
-    <string name="endpoint_scan_first_reachable">اولین مورد در دسترس</string>
-    <string name="endpoint_scan_all_open_ports">همه پورت‌های باز</string>
-    <string name="endpoint_scan_all_known_ports">همه پورت‌های شناخته‌شده</string>
+    <string name="endpoint_scan_first_reachable">اسکن سریع</string>
+    <string name="endpoint_scan_all_open_ports">اسکن استاندارد</string>
+    <string name="endpoint_scan_all_known_ports">اسکن کامل</string>
     <string name="endpoint_scan_all_open_ports_hint">هر پورتی را که در مرحلهٔ اول پیدا شده بررسی می‌کند.</string>
     <string name="endpoint_scan_all_known_ports_hint">همهٔ پورت‌های شناخته‌شدهٔ WARP را بررسی می‌کند و ممکن است بیشتر طول بکشد.</string>
     <string name="endpoint_scan_action">اسکن نقطه اتصال</string>
@@ -162,7 +162,7 @@
     <string name="menu_item_import_config_proxy_chain">افزودن [زنجیره پروکسی]</string>
     <string name="menu_item_import_config_warp_in_warp">افزودن [WARP PLUS]</string>
     <string name="menu_item_add_warp">افزودن [WARP]</string>
-    <string name="menu_item_import_config_warp">WARP MASQUE/H2</string>
+    <string name="menu_item_import_config_warp">WARP MASQUE (H2 / H3)</string>
     <string name="menu_item_import_config_warp_wireguard">WARP WireGuard</string>
     <string name="dialog_select_warp_type">انتخاب نوع WARP</string>
     <string name="menu_item_import_config_manually_vmess">افزودن [VMess]</string>

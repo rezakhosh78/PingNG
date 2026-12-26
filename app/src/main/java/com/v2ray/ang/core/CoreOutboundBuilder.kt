@@ -45,50 +45,33 @@ object CoreOutboundBuilder {
 
         outbound ?: return null
         if (profileItem.configType == EConfigType.CUSTOM_OUTBOUND) return outbound
-        val ret = updateOutboundWithGlobalSettings(outbound)
+        val ret = updateOutboundWithGlobalSettings(outbound, profileItem)
         if (!ret) return null
         return outbound
     }
 
     /** Applies global outbound options (mux, protocol-specific tweaks, etc.). */
-    private fun updateOutboundWithGlobalSettings(outbound: OutboundBean): Boolean {
+    private fun updateOutboundWithGlobalSettings(outbound: OutboundBean, profile: ProfileItem): Boolean {
         try {
-            var muxEnabled = MmkvManager.decodeSettingsBool(AppConfig.PREF_MUX_ENABLED, false)
-            val protocol = outbound.protocol
-            if (protocol.equals(EConfigType.SHADOWSOCKS.name, true)
-                || protocol.equals(EConfigType.SOCKS.name, true)
-                || protocol.equals(EConfigType.HTTP.name, true)
-                || protocol.equals(EConfigType.TROJAN.name, true)
-                || protocol.equals(EConfigType.WIREGUARD.name, true)
-                || protocol.equals(EConfigType.HYSTERIA2.name, true)
-                || protocol.equals(EConfigType.HYSTERIA.name, true)
-                || protocol.equals("masque", true)
-            ) {
-                muxEnabled = false
-            } else if (outbound.streamSettings?.network == NetworkType.XHTTP.type) {
-                muxEnabled = false
-            }
-
-            if (outbound.streamSettings?.network == NetworkType.XDRIVE.type) {
-                outbound.mux = OutboundBean.MuxBean(
-                    enabled = true,
-                    concurrency = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_CONCURRENCY, "8")?.trim()?.toIntOrNull()?.takeIf { it > 0 } ?: 8,
-                    xudpConcurrency = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_XUDP_CONCURRENCY, "16")?.trim()?.toIntOrNull()?.takeIf { it >= 0 } ?: 16,
-                    xudpProxyUDP443 = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_XUDP_QUIC, "reject")?.takeIf { it.isNotBlank() && it != "skip" } ?: "reject"
+            val drive = outbound.streamSettings?.network == NetworkType.XDRIVE.type
+            val enabled = profile.muxEnabled ?: MmkvManager.decodeSettingsBool(AppConfig.PREF_MUX_ENABLED, false)
+            outbound.mux = null
+            if (drive || (enabled && profile.configType in listOf(EConfigType.VLESS, EConfigType.VMESS)
+                    && outbound.streamSettings?.network != NetworkType.XHTTP.type)) {
+                val vision = !drive && !outbound.settings?.flow.isNullOrEmpty()
+                fun limit(key: String, fallback: Int) =
+                    MmkvManager.decodeSettingsString(key, fallback.toString())?.trim()?.toIntOrNull() ?: fallback
+                val tcp = profile.muxMaxInnerConns ?: limit(AppConfig.PREF_MUX_CONCURRENCY, 8)
+                val udp = profile.muxXudpMaxInnerConns ?: limit(AppConfig.PREF_MUX_XUDP_CONCURRENCY, 8)
+                val quic = profile.muxXudpProxyUDP443 ?: MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_XUDP_QUIC, "reject")
+                outbound.settings?.multiplex = OutboundBean.Multiplex(
+                    maxInnerConns = if (vision) null else tcp.takeIf { it > 0 } ?: 8,
+                    xudpMaxInnerConns = udp.takeIf { it >= 0 } ?: 8,
+                    xudpProxyUDP443 = quic?.takeIf { it == "reject" || it == "allow" || (!drive && it == "skip") } ?: "reject",
+                    maxReuseTimes = profile.muxMaxReuseTimes?.takeIf { !vision && it >= 0 },
+                    xudpMaxReuseTimes = profile.muxXudpMaxReuseTimes?.takeIf { it >= 0 }
                 )
-            } else if (muxEnabled) {
-                outbound.mux?.enabled = true
-                outbound.mux?.concurrency = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_CONCURRENCY, "8").orEmpty().toInt()
-                outbound.mux?.xudpConcurrency = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_XUDP_CONCURRENCY, "16").orEmpty().toInt()
-                outbound.mux?.xudpProxyUDP443 = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_XUDP_QUIC, "reject")
-                if (protocol.equals(EConfigType.VLESS.name, true) && outbound.settings?.flow?.isNotEmpty() == true) {
-                    outbound.mux?.concurrency = -1
-                }
-            } else {
-                outbound.mux?.enabled = false
-                outbound.mux?.concurrency = -1
             }
-
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to update outbound with global settings", e)
             return false
@@ -739,7 +722,8 @@ object CoreOutboundBuilder {
      */
     fun populateTlsSettings(streamSettings: OutboundBean.StreamSettingsBean, profileItem: ProfileItem, sniExt: String?) {
         val streamSecurity = profileItem.security.orEmpty()
-        val allowInsecure = profileItem.insecure == true && profileItem.pinnedCA256.isNullOrEmpty()
+        // Xray 26.12 removed insecure TLS. Preserve name verification and certificate pins.
+        val allowInsecure = false
         val sni = if (profileItem.sni.isNullOrEmpty()) {
             when {
                 sniExt.isNotNullEmpty() && Utils.isDomainName(sniExt) -> sniExt

@@ -101,10 +101,10 @@ object QRCodeDecoder {
             val options = BitmapFactory.Options()
             options.inJustDecodeBounds = true
             BitmapFactory.decodeFile(picturePath, options)
-            var sampleSize = options.outHeight / 400
-            if (sampleSize <= 0) {
-                sampleSize = 1
-            }
+            val longest = maxOf(options.outWidth, options.outHeight)
+            if (options.outWidth <= 0 || options.outHeight <= 0) return null
+            var sampleSize = 1
+            while (longest / sampleSize > 2048) sampleSize *= 2
             options.inSampleSize = sampleSize
             options.inJustDecodeBounds = false
             BitmapFactory.decodeFile(picturePath, options)

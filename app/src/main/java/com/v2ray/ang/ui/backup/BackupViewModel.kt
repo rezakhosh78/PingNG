@@ -34,7 +34,10 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun saveWebDavConfig(config: WebDavConfig) {
-        MmkvManager.encodeWebDavConfig(config)
+        if (!MmkvManager.encodeWebDavConfig(config)) {
+            toastError(R.string.toast_failure)
+            return
+        }
         _webDavConfig.value = config
         toastSuccess(R.string.toast_success)
     }
@@ -59,7 +62,7 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
     fun shareBackup(cacheDir: File, appName: String) {
         launchLoading {
-            val ret = backupConfigurationToCache(cacheDir, appName)
+            val ret = withContext(Dispatchers.IO) { backupConfigurationToCache(cacheDir, appName) }
             if (ret.first) {
                 _viewModelEvent.send(BackupViewModelEvent.ShareFile(ret.second))
             } else {
@@ -70,7 +73,7 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
     fun prepareBackupForUri(cacheDir: File, appName: String, targetUri: Uri) {
         launchLoading {
-            val ret = backupConfigurationToCache(cacheDir, appName)
+            val ret = withContext(Dispatchers.IO) { backupConfigurationToCache(cacheDir, appName) }
             if (ret.first) {
                 _viewModelEvent.send(BackupViewModelEvent.ExportLocal(ret.second, targetUri))
             } else {
@@ -101,7 +104,7 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         launchLoading {
             var tempFile: File? = null
             try {
-                val ret = backupConfigurationToCache(cacheDir, appName)
+                val ret = withContext(Dispatchers.IO) { backupConfigurationToCache(cacheDir, appName) }
                 if (!ret.first) {
                     toastError(R.string.toast_failure)
                     return@launchLoading
@@ -193,6 +196,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
 
         val count = MMKV.restoreAllFromDirectory(backupDir)
+        if (count <= 0) return false
+        _webDavConfig.value = MmkvManager.decodeWebDavConfig()
         SettingsChangeManager.makeSetupGroupTab()
         SettingsChangeManager.makeRestartService()
 

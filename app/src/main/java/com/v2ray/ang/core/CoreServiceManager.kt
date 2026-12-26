@@ -274,6 +274,7 @@ object CoreServiceManager {
             doStartCoreLoop(service, vpnInterface)
             return true
         } catch (e: Throwable) {
+            com.v2ray.ang.plus.Engine.stop()
             BepassBridge.stop(service, force = true)
             PsiphonBridge.stop()
             TorBridge.stop()
@@ -351,6 +352,7 @@ object CoreServiceManager {
     private fun launchCore(service: Service, vpnInterface: ParcelFileDescriptor?, isReload: Boolean = false) {
         val guid = MmkvManager.getSelectServer() ?: error("No server selected")
         val storedConfig = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
+        com.v2ray.ang.plus.Engine.stop()
         val config = MspManager.suppressSecondLayerForMsp(service, guid, storedConfig)
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
@@ -434,6 +436,7 @@ object CoreServiceManager {
             (config.psiphonEnabled || config.torEnabled)
         var preparedConfig = WarpMasqueFinalMaskConfig.prepare(config, result.content)
         preparedConfig = BepassBridge.prepareCoreConfig(guid, config, preparedConfig)
+        if (config.plusEnabled) preparedConfig = PlusRoute.attach(service, config, preparedConfig)
         preparedConfig = if (config.torEnabled) {
             TorBridge.prepareCoreConfig(config, preparedConfig)
         } else {
@@ -736,6 +739,7 @@ object CoreServiceManager {
      */
     fun stopCoreLoop(caller: Service? = null): Boolean {
         val service = getService() ?: run {
+            com.v2ray.ang.plus.Engine.stop()
             caller?.let { BepassBridge.stop(it, force = true) }
             MasterDnsBridge.cancelStartup()
             MasterDnsBridge.stop()
@@ -754,6 +758,7 @@ object CoreServiceManager {
 
         stopping = true
         lifecycleGeneration += 1
+        com.v2ray.ang.plus.Engine.stop()
         BepassBridge.stop(service, force = true)
         PsiphonBridge.stop()
         TorBridge.stop()
@@ -1097,6 +1102,7 @@ object CoreServiceManager {
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
             true
         } catch (e: Exception) {
+            com.v2ray.ang.plus.Engine.stop()
             val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to reload core: $message", e)
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)

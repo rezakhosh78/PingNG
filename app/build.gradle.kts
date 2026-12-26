@@ -623,16 +623,13 @@ if (tasks.findByName("prepareKotlinBuildScriptModel") == null) {
 // The bundled AndroidLibXrayLite AAR is rebuilt from the pinned Xray-core fork
 // for Android API 24, retaining ServerLess FinalMask `merge` and `oob` support.
 val xrayAndroidLibVersion = providers.gradleProperty("XRAY_ANDROID_LIB_VERSION")
-    .orElse("26.11.12")
+    .orElse("26.12.22")
     .get()
 val xrayAndroidLibExpectedSha256 = providers.gradleProperty("XRAY_ANDROID_LIB_SHA256")
-    .orElse(
-        if (xrayAndroidLibVersion == "26.11.12") {
-            "d99f5180b88eab44f1e34b2d68176715b3f774d28e753d04628d49ad7e30faf7"
-        } else {
-            ""
-        },
-    )
+    .orElse(providers.provider {
+        file("src/main/assets/xray-core-build-info.txt").takeIf { it.isFile }?.readLines()
+            ?.firstOrNull { it.startsWith("AAR-SHA256=") }?.substringAfter("=") ?: ""
+    })
     .get()
 val libV2rayFile = layout.projectDirectory.file("libs/libv2ray.aar").asFile
 val amneziaWgAndroidVersion = providers.gradleProperty("AMNEZIAWG_ANDROID_VERSION")
@@ -812,10 +809,10 @@ android {
         applicationId = "com.pingng.android"
         minSdk = 24
         targetSdk = 37
-        // Preserve ABI-specific version-code scheme and increment for Pi56.
-        versionCode = 781
-        // PingNG Pi56 targets official v2rayNG 2.4.5.
-        versionName = "v2.4.5-Pi56"
+        // Preserve ABI-specific version-code scheme and increment for Pi57.
+        versionCode = 783
+        // PingNG Pi57 targets official v2rayNG 2.4.9.
+        versionName = "v2.4.9-Pi57"
         // Keep the bundled native engine version observable without calling a
         // native diagnostic entry point during tunnel startup. Some older
         // extracted libwg-go.so builds can panic from awgVersion() itself.
@@ -1120,6 +1117,7 @@ tasks.configureEach {
 }
 
 dependencies {
+    implementation(project(":plus"))
     implementation("info.guardianproject:tor-android:0.4.9.11")
     implementation("info.guardianproject:jtorctl:0.4.5.7")
     add(iptProxyRuntimeConfiguration.name, "com.netzarchitekten:IPtProxy:5.5.1")
@@ -1294,4 +1292,45 @@ val validatePsiphonNativeLibraries by tasks.registering {
 }
 tasks.configureEach {
     if (name.startsWith("pre") && name.endsWith("Build")) dependsOn(validatePsiphonNativeLibraries)
+}
+
+
+// Do not package an APK with a stale/unverified libv2ray.aar. The native
+// build script writes this marker only after validating the pinned Xray source
+// and installing the freshly generated AAR.
+val verifyPinnedXrayAar = tasks.register("verifyPinnedXrayAar") {
+    val aarFile = layout.projectDirectory.file("libs/libv2ray.aar")
+    val markerFile = layout.projectDirectory.file("src/main/assets/xray-core-build-info.txt")
+    // The marker is intentionally allowed to be absent: doLast emits the
+    // actionable "build Xray first" error. Declaring a missing marker as a
+    // required Gradle input makes Gradle fail early with an opaque "$2" error.
+    inputs.file(aarFile)
+    doLast {
+        val aar = aarFile.asFile
+        val marker = markerFile.asFile
+        check(aar.isFile) { "Missing app/libs/libv2ray.aar" }
+        check(marker.isFile) {
+            "Xray-core AAR is not verified. Run native/xray/build-android.sh with Go 1.27.3+ and Android NDK 29.0.14206865 first."
+        }
+        val fields = marker.readLines().mapNotNull { line ->
+            val at = line.indexOf('=')
+            if (at <= 0) null else line.substring(0, at) to line.substring(at + 1)
+        }.toMap()
+        check(fields["Xray-core"] == "v26.12.22") {
+            "APK build blocked: expected Xray-core v26.12.22, found ${fields["Xray-core"] ?: "unverified"}"
+        }
+        check(fields["Commit"] == "9af0f0cd3a00fc0347746b5e0a0f3e4282d27cc8") {
+            "APK build blocked: unexpected Xray-core source commit ${fields["Commit"]}"
+        }
+        val actualHash = MessageDigest.getInstance("SHA-256")
+            .digest(aar.readBytes()).joinToString("") { "%02x".format(it) }
+        check(fields["AAR-SHA256"] == actualHash) {
+            "APK build blocked: libv2ray.aar changed after version verification"
+        }
+        logger.lifecycle("Verified bundled Xray-core v26.12.22 (${fields["Commit"]}), AAR SHA-256 $actualHash")
+    }
+}
+
+tasks.configureEach {
+    if (name == "preBuild") dependsOn(verifyPinnedXrayAar)
 }

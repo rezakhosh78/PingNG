@@ -271,6 +271,8 @@ func (a masqueAccount) localAddrs() ([]netip.Addr, error) {
 	for _, s := range []string{a.IPv4, a.IPv6} {
 		if addr, err := netip.ParseAddr(s); err == nil {
 			out = append(out, addr)
+		} else if prefix, err := netip.ParsePrefix(s); err == nil {
+			out = append(out, prefix.Addr())
 		}
 	}
 	if len(out) == 0 {
@@ -461,7 +463,7 @@ func (t *masqueTunnel) handshake(ctx context.Context, endpoint string, timeout t
 	// wait - measured, the dial returned after quic-go's own MaxIdleTimeout every
 	// time. Both are set anyway, one per stall.
 	udpConn, tr, conn, _, err := masqueclient.ConnectTunnel(dialCtx, t.tlsCfg,
-		&quic.Config{EnableDatagrams: true, KeepAlivePeriod: masqueKeepalive, HandshakeIdleTimeout: timeout, MaxIdleTimeout: masqueIdleTimeout},
+		&quic.Config{InitialPacketSize: 1350, EnableDatagrams: true, KeepAlivePeriod: masqueKeepalive, HandshakeIdleTimeout: timeout, MaxIdleTimeout: masqueIdleTimeout},
 		masqueConnectURI, remote, t.h2)
 	if err != nil || !dialDeadline.Stop() {
 		cancelDial()

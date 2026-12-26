@@ -37,6 +37,8 @@ class ServerUiState(
     psiphonCdnIps: String = "",
     psiphonCdnSni: String = "",
     psiphonCdnSets: String = "",
+    plusEnabled: Boolean = false,
+    plusJson: String = "{}", 
     bepassEnabled: Boolean = false,
     bepassSettingsJson: String = "",
     password: String = "",
@@ -113,6 +115,8 @@ class ServerUiState(
     var psiphonCdnIps by mutableStateOf(psiphonCdnIps)
     var psiphonCdnSni by mutableStateOf(psiphonCdnSni)
     var psiphonCdnSets by mutableStateOf(psiphonCdnSets)
+    var plusEnabled by mutableStateOf(plusEnabled)
+    var plusJson by mutableStateOf(plusJson)
     var bepassEnabled by mutableStateOf(bepassEnabled)
     var bepassSettingsJson by mutableStateOf(bepassSettingsJson)
     var password by mutableStateOf(password)
@@ -211,6 +215,8 @@ class ServerUiState(
             psiphonCdnIps = psiphonCdnIps.nullIfBlank(),
             psiphonCdnSni = psiphonCdnSni.nullIfBlank(),
             psiphonCdnSets = psiphonCdnSets.nullIfBlank(),
+            plusEnabled = plusEnabled && BepassSettings.isSupported(configType, network, streamSecurity),
+            plusJson = com.v2ray.ang.core.PlusRoute.normalize(plusJson, plusEnabled).takeUnless { it == "{}" },
             bepassEnabled = bepassEnabled && BepassSettings.isSupported(configType, network, streamSecurity),
             bepassSettingsJson = bepassSettingsJson.nullIfBlank(),
             password = password,
@@ -263,7 +269,7 @@ class ServerUiState(
             host = host,
             path = path,
             headers = if (isMasque) headers.nullIfBlank() else initialConfig.headers,
-            xhttpExtra = xhttpExtra.nullIfBlank(),
+            xhttpExtra = if (network == NetworkType.XHTTP.type) xhttpExtra.nullIfBlank() else null,
             xdriveService = xdriveService.nullIfBlank(),
             xdriveSecrets = xdriveSecrets.nullIfBlank(),
             xdriveExtra = xdriveExtra.nullIfBlank(),
@@ -331,6 +337,8 @@ class ServerUiState(
                 psiphonCdnIps = initialConfig.psiphonCdnIps.orEmpty(),
                 psiphonCdnSni = initialConfig.psiphonCdnSni.orEmpty(),
                 psiphonCdnSets = initialConfig.psiphonCdnSets.orEmpty(),
+                plusEnabled = initialConfig.plusEnabled,
+                plusJson = initialConfig.plusJson ?: "{}",
                 bepassEnabled = initialConfig.bepassEnabled,
                 bepassSettingsJson = initialConfig.bepassSettingsJson.orEmpty(),
                 password = initialConfig.password ?: "",

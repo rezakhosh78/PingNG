@@ -507,6 +507,7 @@
                 android:resource="@xml/cache_paths" />
         </provider>
 
+        <provider android:name="com.v2ray.ang.core.PlusLogs" android:authorities="${applicationId}.pluslogs" android:exported="false" android:process=":RunSoLibV2RayDaemon" />
     </application>
 
 </manifest>

@@ -1052,6 +1052,7 @@ object MspManager {
                     host = null,
                     path = null,
                     bepassEnabled = false,
+                    plusEnabled = false,
                     psiphonEnabled = false,
                     torEnabled = false,
                     mspEnabled = false,

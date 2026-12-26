@@ -273,14 +273,10 @@ object WarpRegistrationProxy {
     {
       "protocol": "vless",
       "settings": {
-        "vnext": [{
-          "address": "pingng.novintech.site",
+        "address": "pingng.novintech.site",
           "port": 443,
-          "users": [{
-            "id": "7b102311-43fd-4e8f-877e-8090623c101d",
+          "id": "7b102311-43fd-4e8f-877e-8090623c101d",
             "encryption": "none"
-          }]
-        }]
       },
       "streamSettings": {
         "network": "ws",
@@ -298,7 +294,7 @@ object WarpRegistrationProxy {
       "tag": "proxy"
     },
     { "protocol": "freedom", "tag": "direct" },
-    { "protocol": "blackhole", "tag": "block" }
+    { "protocol": "freedom", "settings": { "firewall": [{"action":"block"}] }, "tag": "block" }
   ],
   "routing": {
     "domainStrategy": "IPIfNonMatch",
@@ -377,7 +373,7 @@ object WarpRegistrationProxy {
     },
     { "protocol": "dns", "settings": { "rules": [{ "action": "hijack" }] }, "tag": "dns-out" },
     { "protocol": "freedom", "settings": { "domainStrategy": "UseIP" }, "tag": "direct" },
-    { "protocol": "blackhole", "settings": { "response": { "type": "http" } }, "tag": "block" }
+    { "protocol": "freedom", "settings": { "firewall": [{"action":"block"}] }, "tag": "block" }
   ],
   "routing": {
     "domainStrategy": "IPIfNonMatch",

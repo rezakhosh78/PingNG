@@ -35,9 +35,8 @@ fun SmartDesyncArgumentsEditor(
     onReset: (() -> Unit)? = null,
 ) {
     var options by remember {
-        mutableStateOf(PingNgCompat.parseCustomOptions(arguments))
+        mutableStateOf(editableOptions(arguments))
     }
-    var fakeSniFieldValue by remember { mutableStateOf(TextFieldValue(options.fakeSni)) }
     var lastEmittedArguments by remember { mutableStateOf(arguments) }
     var advancedExpanded by remember { mutableStateOf(false) }
 
@@ -46,8 +45,7 @@ fun SmartDesyncArgumentsEditor(
     // last digit would immediately re-create the default value.
     LaunchedEffect(arguments) {
         if (arguments != lastEmittedArguments) {
-            options = PingNgCompat.parseCustomOptions(arguments)
-            fakeSniFieldValue = TextFieldValue(options.fakeSni)
+            options = editableOptions(arguments)
             lastEmittedArguments = arguments
         }
     }
@@ -65,7 +63,6 @@ fun SmartDesyncArgumentsEditor(
         options = listOf(
             PingNgCompat.METHOD_SPLIT,
             PingNgCompat.METHOD_DISORDER,
-            PingNgCompat.METHOD_FAKE_SNI,
             PingNgCompat.METHOD_OUT_OF_BAND,
             PingNgCompat.METHOD_DISORDER_OUT_OF_BAND,
         ),
@@ -87,42 +84,6 @@ fun SmartDesyncArgumentsEditor(
         keyboardType = KeyboardType.Number,
     )
 
-    if (options.method == PingNgCompat.METHOD_FAKE_SNI) {
-        FormTextField(
-            label = stringResource(R.string.pingng_custom_ttl),
-            value = options.fakeTtl,
-            onValueChange = { update(options.copy(fakeTtl = it.filter { char -> char.isDigit() })) },
-            keyboardType = KeyboardType.Number,
-        )
-        FormTextFieldValue(
-            label = stringResource(R.string.pingng_custom_fake_sni),
-            value = fakeSniFieldValue,
-            placeholder = stringResource(R.string.pingng_custom_fake_sni_hint),
-            onValueChange = { typedValue ->
-                // Preserve Compose's selection. Replacing a String value while
-                // the user types a dot or comma moves the cursor and reverses
-                // the next token; TextFieldValue avoids that reconstruction.
-                val normalized = PingNgCompat.normalizeFakeSniTyping(typedValue.text)
-                val nextValue = if (normalized == typedValue.text) {
-                    typedValue
-                } else {
-                    TextFieldValue(normalized, TextRange(normalized.length))
-                }
-                fakeSniFieldValue = nextValue
-                // Keep the parent form state current while typing. Save can be
-                // tapped while this field still owns focus, so relying on the
-                // focus-loss callback alone can persist the previous SNI list.
-                update(options.copy(fakeSni = nextValue.text))
-            },
-            maxLines = 1,
-            textDirection = TextDirection.Ltr,
-            onFocusLost = {
-                val canonical = PingNgCompat.canonicalFakeSniList(fakeSniFieldValue.text)
-                fakeSniFieldValue = TextFieldValue(canonical)
-                update(options.copy(fakeSni = canonical))
-            },
-        )
-    }
 
     if (
         options.method == PingNgCompat.METHOD_OUT_OF_BAND ||
@@ -195,42 +156,12 @@ fun SmartDesyncArgumentsEditor(
                 placeholder = stringResource(R.string.pingng_range_hint),
             )
         }
-        if (options.method == PingNgCompat.METHOD_FAKE_SNI) {
-            FormTextField(
-                label = stringResource(R.string.pingng_ttl_range),
-                value = options.ttlRange,
-                onValueChange = { update(options.copy(ttlRange = it.filter { char -> char.isDigit() || char == '-' })) },
-                keyboardType = KeyboardType.Number,
-                placeholder = stringResource(R.string.pingng_range_hint),
-            )
-        }
         FormTextField(
             label = stringResource(R.string.pingng_udp_fake_count),
             value = options.udpFakeCount,
             onValueChange = { update(options.copy(udpFakeCount = it.filter(Char::isDigit))) },
             keyboardType = KeyboardType.Number,
         )
-        if (options.method == PingNgCompat.METHOD_FAKE_SNI) {
-            FormTextField(
-                label = stringResource(R.string.pingng_fake_offset),
-                value = options.fakeOffset,
-                onValueChange = { update(options.copy(fakeOffset = it.filter(Char::isDigit))) },
-                keyboardType = KeyboardType.Number,
-            )
-            DesyncSwitchRow(
-                title = stringResource(R.string.pingng_fake_jitter),
-                checked = options.fakeJitter,
-                onCheckedChange = { update(options.copy(fakeJitter = it)) },
-            )
-        }
-        if (options.method == PingNgCompat.METHOD_FAKE_SNI) {
-            FormTextField(
-                label = stringResource(R.string.pingng_fake_data),
-                value = options.fakeData,
-                onValueChange = { update(options.copy(fakeData = it)) },
-                placeholder = stringResource(R.string.pingng_fake_data_hint),
-            )
-        }
         if (
             options.method == PingNgCompat.METHOD_OUT_OF_BAND ||
             options.method == PingNgCompat.METHOD_DISORDER_OUT_OF_BAND
@@ -324,4 +255,11 @@ private fun DesyncSwitchRow(
             ),
         )
     }
+}
+
+private fun editableOptions(arguments: String): PingNgCompat.CustomOptions {
+    val parsed = PingNgCompat.parseCustomOptions(arguments)
+    return if (parsed.method == PingNgCompat.METHOD_FAKE_SNI)
+        PingNgCompat.CustomOptions(method = PingNgCompat.METHOD_SPLIT)
+    else parsed
 }

@@ -473,12 +473,14 @@ object HttpUtil {
         }
     }
 
+    enum class DownloadResult { Success, NotFound, Failure }
+
     fun downloadToFile(
         request: UrlContentRequest,
         targetFile: File,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
-    ): Boolean {
-        val url = request.url ?: return false
+    ): DownloadResult {
+        val url = request.url?.toHttpUrlOrNull() ?: return DownloadResult.Failure
         val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
         val requestBuilder = Request.Builder()
             .url(url)
@@ -491,10 +493,10 @@ object HttpUtil {
         return try {
             client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
-                    LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}, url=$url")
-                    return false
+                    LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}")
+                    return if (response.code == 404) DownloadResult.NotFound else DownloadResult.Failure
                 }
-                val body = response.body ?: return false
+                val body = response.body ?: return DownloadResult.Failure
                 body.byteStream().use { input ->
                     targetFile.outputStream().buffered().use { output ->
                         val totalBytes = body.contentLength()
@@ -519,14 +521,14 @@ object HttpUtil {
                         onProgress(downloadedBytes, totalBytes)
                     }
                 }
-                true
+                DownloadResult.Success
             }
         } catch (e: CancellationException) {
             targetFile.delete()
             throw e
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
-            false
+            LogUtil.e(AppConfig.TAG, "Failed to download file", e)
+            DownloadResult.Failure
         }
     }
 

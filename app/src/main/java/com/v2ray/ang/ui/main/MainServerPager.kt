@@ -912,6 +912,7 @@ private fun ServerItemRow(
         desyncLabelRes = desyncBadgeResource(profile),
         isMspEnabled = profile.mspEnabled,
         isPsiphonEnabled = profile.psiphonEnabled,
+        isPlusEnabled = profile.plusEnabled,
         isBepassEnabled = profile.bepassEnabled,
         isTorEnabled = profile.torEnabled,
         psiphonState = psiphonState,
@@ -988,6 +989,7 @@ private fun ServerItemColumn(
             desyncLabelRes = desyncBadgeResource(profile),
             isMspEnabled = profile.mspEnabled,
             isPsiphonEnabled = profile.psiphonEnabled,
+            isPlusEnabled = profile.plusEnabled,
             isBepassEnabled = profile.bepassEnabled,
             isTorEnabled = profile.torEnabled,
             psiphonState = psiphonState,
@@ -1018,6 +1020,7 @@ fun ServerListItem(
     desyncLabelRes: Int?,
     isMspEnabled: Boolean,
     isPsiphonEnabled: Boolean,
+    isPlusEnabled: Boolean,
     isBepassEnabled: Boolean,
     isTorEnabled: Boolean,
     psiphonState: String?,
@@ -1155,7 +1158,7 @@ fun ServerListItem(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val hasOtherBadges = desyncLabelRes != null || isMspEnabled || isPsiphonEnabled ||
-                        isBepassEnabled || isTorEnabled
+                        isPlusEnabled || isBepassEnabled || isTorEnabled
                     if (isPersian) {
                         FlowRow(
                             modifier = Modifier.weight(1f),
@@ -1166,6 +1169,7 @@ fun ServerListItem(
                             // is LTR while the protocol/ping cluster is explicitly RTL.
                             if (desyncLabelRes != null) DesyncStatusBadge(desyncLabelRes)
                             if (isMspEnabled) MspStatusBadge()
+                            if (isPlusEnabled) PlusStatusBadge()
                             if (isBepassEnabled) BepassStatusBadge()
                             if (isTorEnabled) TorStatusBadge(isSelected, torState)
                             if (isPsiphonEnabled) PsiphonStatusBadge(isSelected, psiphonState)
@@ -1231,6 +1235,7 @@ fun ServerListItem(
                             if (desyncLabelRes != null) DesyncStatusBadge(desyncLabelRes)
                             if (isMspEnabled) MspStatusBadge()
                             if (isPsiphonEnabled) PsiphonStatusBadge(isSelected, psiphonState)
+                            if (isPlusEnabled) PlusStatusBadge()
                             if (isBepassEnabled) BepassStatusBadge()
                             if (isTorEnabled) TorStatusBadge(isSelected, torState)
                         }
@@ -1276,6 +1281,18 @@ private fun MspStatusBadge() {
                 mspOrange.copy(alpha = 0.82f),
                 mspOrange.copy(alpha = 0.55f),
             )
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = Color.White,
+        maxLines = 1,
+    )
+}
+
+@Composable
+private fun PlusStatusBadge() {
+    Text(
+        text = "SNI Spoofing",
+        modifier = Modifier.glassBadge(Color(0xFF9333EA), Color(0xFF6D28D9))
             .padding(horizontal = 8.dp, vertical = 3.dp),
         style = MaterialTheme.typography.labelSmall,
         color = Color.White,
@@ -1448,7 +1465,7 @@ private fun getProtocolDescription(profile: ProfileItem): String {
     if (AwgWarpConfig.isProfile(profile)) return AwgWarpConfig.DEFAULT_REMARK
     if (WarpWireGuardConfig.isProfile(profile)) return "WARP WireGuard"
     if (WarpPlusConfig.isDescription(profile.description)) return "WARP PLUS"
-    if (WarpMasqueConfig.isDescription(profile.description)) return "WARP MASQUE/H2"
+    if (WarpMasqueConfig.isDescription(profile.description)) return "WARP " + com.v2ray.ang.core.MasqueTransport.from(profile.warpMasqueHttp2Enabled).group
     if (profile.description == "StormDNS") return "MasterDNS"
     if (profile.description == MasterDnsBridge.DNSTT) return dnsttDisplayMode(profile)
     if (profile.description == MasterDnsBridge.LABEL) return MasterDnsBridge.UI_LABEL

@@ -67,7 +67,7 @@ class BepassSettingsTest {
         assertEquals(BepassConfigPolicy.SOCKS_OUTBOUND_TAG, sockopt.get("dialerProxy").asString)
         val bepassOutbound = outbounds.last().asJsonObject
         assertEquals("socks", bepassOutbound.get("protocol").asString)
-        val server = bepassOutbound.getAsJsonObject("settings").getAsJsonArray("servers").first().asJsonObject
+        val server = bepassOutbound.getAsJsonObject("settings")
         assertEquals("127.0.0.1", server.get("address").asString)
         assertEquals(18291, server.get("port").asInt)
     }

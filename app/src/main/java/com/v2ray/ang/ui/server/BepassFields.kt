@@ -33,6 +33,7 @@ import com.v2ray.ang.ui.compose.FormTextField
 fun BepassFields(state: ServerUiState) {
     if (!BepassSettings.isSupported(state.configType, state.network, state.streamSecurity)) return
 
+    PlusFields(state)
     val settingsState = remember(state) {
         mutableStateOf(BepassSettings.fromJson(state.bepassSettingsJson))
     }
@@ -220,7 +221,7 @@ private fun numberField(labelRes: Int, value: Int, onValue: (Int) -> Unit) {
 }
 
 @Composable
-private fun SettingsToggle(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun SettingsToggle(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

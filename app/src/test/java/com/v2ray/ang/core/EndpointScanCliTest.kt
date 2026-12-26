@@ -5,6 +5,29 @@ import org.junit.Test
 
 class EndpointScanCliTest {
     @Test
+    fun h3DiagnosticsDistinguishSessionAndTrafficFailures() {
+        assertEquals(true, EndpointScannerCli.h3Failure("PINGNG_H3_CONNECTED").contains("1.1.1.1"))
+        assertEquals(true, EndpointScannerCli.h3Failure("PINGNG_H3_NO_SESSION").contains("UDP"))
+    }
+
+    @Test
+    fun transportMatchesScannerAndUsque() {
+        assertEquals(MasqueTransport.H2, MasqueTransport.from(null))
+        assertEquals(listOf("--http2"), MasqueTransport.from(true).flags("192.0.2.1"))
+        val h3 = MasqueTransport.from(false)
+        assertEquals(emptyList<String>(), h3.flags("192.0.2.1"))
+        assertEquals(listOf("--ipv6"), h3.flags("2001:db8::1"))
+        EndpointPortScanMode.values().forEach { mode ->
+            val args = buildEndpointScanArguments("scanner", h3.protocol, "account",
+                EndpointScanOptions(portScanMode = mode))
+            assertEquals(listOf("-p", "masque"), args.subList(2, 4))
+            assertEquals(mode == EndpointPortScanMode.ALL_KNOWN_PORTS, "-full" in args)
+            assertEquals(true, listOf("--port-scan-mode", mode.cliValue) in args.windowed(2))
+            assertEquals(false, "-P" in args)
+        }
+    }
+
+    @Test
     fun scanOptionDefaultsMatchEndpointScannerDefaults() {
         assertEquals(
             listOf(
@@ -52,7 +75,12 @@ class EndpointScanCliTest {
         )
 
         assertEquals(false, "-P" in arguments)
-        assertEquals(false, "--port-scan-mode" in arguments)
+        assertEquals(true, listOf("--port-scan-mode", "first-reachable") in arguments.windowed(2))
+        EndpointPortScanMode.values().forEach { mode ->
+            val args = buildEndpointScanArguments("scanner", "masque-h2", "account",
+                EndpointScanOptions(portScanMode = mode))
+            assertEquals(true, listOf("--port-scan-mode", mode.cliValue) in args.windowed(2))
+        }
     }
 
     @Test

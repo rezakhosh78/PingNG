@@ -31,14 +31,14 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
     fun update(position: Int, item: RulesetItem) {
         if (position in rulesets.indices) {
             rulesets[position] = item
-            SettingsManager.saveRoutingRuleset(position, item)
+            if (!MmkvManager.encodeRoutingRulesets(rulesets)) { reload(); toastError(com.v2ray.ang.R.string.toast_failure); return }
             _rulesetsFlow.value = rulesets.toList()
         }
     }
 
     fun move(fromPosition: Int, toPosition: Int) {
         if (rulesets.moveItem(fromPosition, toPosition)) {
-            MmkvManager.encodeRoutingRulesets(rulesets)
+            if (!MmkvManager.encodeRoutingRulesets(rulesets)) { reload(); toastError(com.v2ray.ang.R.string.toast_failure); return }
             _rulesetsFlow.value = rulesets.toList()
         }
     }

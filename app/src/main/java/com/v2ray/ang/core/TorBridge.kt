@@ -338,12 +338,8 @@ object TorBridge {
             add("settings", JsonObject().apply {
                 addProperty("version", "5")
                 addProperty("udp", false)
-                add("servers", JsonArray().also { servers ->
-                    servers.add(JsonObject().apply {
-                        addProperty("address", "127.0.0.1")
-                        addProperty("port", plannedSocksPort)
-                    })
-                })
+                addProperty("address", "127.0.0.1")
+                addProperty("port", plannedSocksPort)
             })
             add("streamSettings", JsonObject().apply {
                 addProperty("network", "tcp")
@@ -364,13 +360,17 @@ object TorBridge {
         })
         outbounds.add(JsonObject().apply {
             addProperty("tag", BLOCK_UDP_TAG)
-            addProperty("protocol", "blackhole")
-            add("settings", JsonObject())
+            addProperty("protocol", "freedom")
+            add("settings", JsonObject().apply {
+                add("firewall", JsonArray().apply { add(JsonObject().apply { addProperty("action", "block") }) })
+            })
         })
         outbounds.add(JsonObject().apply {
             addProperty("tag", BLOCK_IPV6_TAG)
-            addProperty("protocol", "blackhole")
-            add("settings", JsonObject())
+            addProperty("protocol", "freedom")
+            add("settings", JsonObject().apply {
+                add("firewall", JsonArray().apply { add(JsonObject().apply { addProperty("action", "block") }) })
+            })
         })
         if (outbounds.none { it.isJsonObject && it.asJsonObject.get("tag")?.asString == "dns-out" }) {
             outbounds.add(JsonObject().apply {

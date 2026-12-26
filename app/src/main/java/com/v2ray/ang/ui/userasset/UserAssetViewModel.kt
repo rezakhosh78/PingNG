@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.dto.GitHubRelease
+import com.v2ray.ang.util.JsonUtil
+import com.v2ray.ang.util.HttpUtil.DownloadResult
 import com.v2ray.ang.dto.entities.AssetUrlCache
 import com.v2ray.ang.dto.entities.AssetUrlItem
 import com.v2ray.ang.extension.concatUrl
@@ -91,47 +94,59 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         var successCount = 0
         val failures = mutableListOf<String>()
 
+        val previous = mutableMapOf<String, GitHubRelease?>()
+        val ports = if (httpPort == 0) listOf(0) else listOf(httpPort, 0)
+        fun requests(url: String) = ports.map { port ->
+            UrlContentRequest(url = url, timeout = 15000, httpPort = port,
+                proxyUsername = proxyUsername, proxyPassword = proxyPassword)
+        }
         snapshot.forEach { cache ->
             val item = cache.assetUrl
-            val portsToTry = if (httpPort == 0) listOf(0) else listOf(httpPort, 0)
-            if (portsToTry.any { tryDownload(item, extDir, it, proxyUsername, proxyPassword) }) {
-                successCount++
-            } else {
-                failures.add(item.remarks)
+            val name = item.remarks
+            var result = tryDownload(name, extDir, requests(item.url))
+            if (result == DownloadResult.NotFound && item.locked == true) {
+                val repo = item.url.removePrefix("https://github.com/").substringBefore("/releases/")
+                if (repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) &&
+                    item.url == String.format(AppConfig.GITHUB_DOWNLOAD_URL, repo).concatUrl(name)) {
+                    if (repo !in previous) {
+                        previous[repo] = requests("https://api.github.com/repos/$repo/releases?per_page=5")
+                            .firstNotNullOfOrNull { req ->
+                                val body = HttpUtil.getUrlContent(req) ?: return@firstNotNullOfOrNull null
+                                JsonUtil.fromJsonSafe(body, Array<GitHubRelease>::class.java)
+                            }?.filterNot { it.prerelease }?.getOrNull(1)
+                    }
+                    val url = previous[repo]?.assets?.firstOrNull { it.name == name }?.browserDownloadUrl
+                    if (url != null && url.startsWith("https://github.com/$repo/releases/download/")) {
+                        result = tryDownload(name, extDir, requests(url))
+                    }
+                }
             }
+            if (result == DownloadResult.Success) successCount++ else failures.add(name)
         }
-
         return GeoDownloadResult(successCount, failures.size, failures)
     }
 
-    private fun tryDownload(
-        item: AssetUrlItem,
-        extDir: File,
-        httpPort: Int,
-        proxyUsername: String? = null,
-        proxyPassword: String? = null
-    ): Boolean {
-        val targetTemp = File(extDir, item.remarks + "_temp")
-        val target = File(extDir, item.remarks)
+    private fun tryDownload(name: String, extDir: File, requests: List<UrlContentRequest>): DownloadResult {
+        if (name.isBlank() || File(name).name != name || name in listOf(".", "..")) return DownloadResult.Failure
+        var result = DownloadResult.Failure
         try {
-            if (
-                HttpUtil.downloadToFile(
-                    UrlContentRequest(
-                        url = item.url,
-                        timeout = 15000,
-                        httpPort = httpPort,
-                        proxyUsername = proxyUsername,
-                        proxyPassword = proxyPassword
-                    ),
-                    targetTemp
-                )
-            ) {
-                return targetTemp.renameTo(target)
+            val temp = File.createTempFile("geo", ".tmp", extDir)
+            try {
+                for (request in requests) {
+                    when (HttpUtil.downloadToFile(request, temp)) {
+                        DownloadResult.Success -> return if (temp.length() > 0 && temp.renameTo(File(extDir, name)))
+                            DownloadResult.Success else DownloadResult.Failure
+                        DownloadResult.NotFound -> result = DownloadResult.NotFound
+                        DownloadResult.Failure -> Unit
+                    }
+                }
+            } finally {
+                temp.delete()
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to download geo file: ${item.remarks}", e)
+            LogUtil.e(AppConfig.TAG, "Failed to download geo file: $name", e)
         }
-        return false
+        return result
     }
 
     data class GeoDownloadResult(

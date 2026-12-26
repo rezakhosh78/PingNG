@@ -7,7 +7,7 @@
     <string name="endpoint_scan_ipv4">IPv4</string>
     <string name="endpoint_scan_ipv6">IPv6</string>
     <string name="endpoint_scan_port_mode">Port scan mode</string>
-    <string name="endpoint_scan_first_reachable">Quick Scan</string>
+    <string name="endpoint_scan_first_reachable">Fast Scan</string>
     <string name="endpoint_scan_all_open_ports">Standard Scan</string>
     <string name="endpoint_scan_all_known_ports">Full Scan</string>
     <string name="endpoint_scan_all_open_ports_hint">Tests each port discovered in the first scan phase.</string>
@@ -179,7 +179,7 @@
     <string name="menu_item_add_masterdns" translatable="false">Add [MasterDNS]</string>
     <string name="menu_item_add_dnstt" translatable="false">Add [DNSTT]</string>
     <string name="menu_item_add_soar" translatable="false">Add [SoarDNS]</string>
-    <string name="menu_item_import_config_warp">WARP MASQUE/H2</string>
+    <string name="menu_item_import_config_warp">WARP MASQUE (H2 / H3)</string>
     <string name="menu_item_import_config_warp_wireguard">WARP WireGuard</string>
     <string name="dialog_select_warp_type">Select WARP type</string>
     <string name="menu_item_import_config_manually_vmess">Add [VMess]</string>

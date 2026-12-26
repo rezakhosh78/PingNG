@@ -229,12 +229,8 @@ object BepassConfigPolicy {
             add("settings", JsonObject().apply {
                 addProperty("version", "5")
                 addProperty("udp", false)
-                add("servers", JsonArray().also { servers ->
-                    servers.add(JsonObject().apply {
-                        addProperty("address", "127.0.0.1")
-                        addProperty("port", socksPort)
-                    })
-                })
+                addProperty("address", "127.0.0.1")
+                addProperty("port", socksPort)
             })
             add("streamSettings", JsonObject().apply {
                 addProperty("network", "tcp")

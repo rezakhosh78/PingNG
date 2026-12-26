@@ -24,8 +24,8 @@ object PingNgCompat {
         EConfigType.VLESS,
         EConfigType.SHADOWSOCKS,
         EConfigType.HTTP,
-        EConfigType.TROJAN,
-        EConfigType.WARP -> true
+        EConfigType.TROJAN -> true
+        EConfigType.WARP -> profileItem.warpMasqueHttp2Enabled != false
         EConfigType.SOCKS -> !MasterDnsBridge.isProfile(profileItem) && !SoarBridge.isProfile(profileItem)
         else -> false
     }

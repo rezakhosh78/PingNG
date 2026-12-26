@@ -129,7 +129,7 @@ class MainRepository(
                 else -> null
             }
             val registeringMasque = AwgEndpointScanState.state.value.let {
-                it.running && it.message.startsWith("Obtaining MASQUE/H2 authorization")
+                it.running && it.message.startsWith("Obtaining MASQUE authorization")
             }
             if (registeringMasque && (event == MainServiceEvent.StateRunning ||
                     event == MainServiceEvent.StateStartSuccess)) return

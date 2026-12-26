@@ -457,7 +457,21 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr, 
 		warpPorts = ports
 		emit(stepMsg{done: true, label: "Port", summary: fmt.Sprintf("%d (pinned, phase 1 skipped)", opts.port)})
 	}
-	if opts.sweepPorts == sweepAll {
+	if run.isMASQUE() && opts.sweepPorts == sweepOpen {
+		open, err := probePorts(ctx, run, sampleAddrs(ips, portProbeSample), ports, timeout,
+			opts.tunnelParallel, false, emit, "Phase 1: probing reachable MASQUE ports")
+		if err != nil {
+			return phaseResult{}, err
+		}
+		if len(open) > 0 {
+			ports = open
+		} else if ctx.Err() != nil {
+			return phaseResult{}, ctx.Err()
+		} else {
+			emit(stepMsg{done: true, label: "Ports", summary: "No sample replies, verifying known MASQUE ports"})
+		}
+	}
+	if !run.isMASQUE() && opts.sweepPorts == sweepAll {
 		warpPorts = allWarpPorts()
 		emit(stepMsg{done: true, label: "Ports", summary: fmt.Sprintf("sweeping all %d known ports (phase 1 skipped)", len(warpPorts))})
 	}
@@ -486,7 +500,7 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr, 
 	if !run.isMASQUE() {
 		ports = warpPorts
 	}
-	targets := probeTargets(run, opts.sweepPorts != "", ips, ports)
+	targets := scanTargets(run, opts, ips, ports)
 	results := make([]endpointResult, len(targets))
 	pings := opts.tunPingCount
 	label := fmt.Sprintf("Phase 2: verifying tunnels (proto=%s)", run.name)
@@ -499,10 +513,15 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr, 
 		maxPorts = 1
 	}
 	emit(portProbeBeginMsg{total: len(targets) * maxPorts})
+	var verifiedHandshake atomic.Bool
 	work := func(tn tunnel, i int) {
 		defer emit(probedMsg{})
 		ip := targets[i].ip
 		r := endpointResult{ip: ip}
+		innerProbe := run.kind == kindMASQUE && opts.plain && opts.noReport && pings == 0
+		if innerProbe {
+			tn.stack().verifiedHandshake = &verifiedHandshake
+		}
 		if t, endpoint, ok, rtt, loss, torn := tunnelProbe(ctx, tn, targets[i], timeout, pings, opts.wantMeta, func() { emit(portProbeMsg{}) }); ok {
 			r.exit, r.endpoint, r.ok, r.durable = t, endpoint, true, true
 			if pings > 0 {
@@ -510,7 +529,9 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr, 
 			}
 			// Host ICMP measures the direct path, which a nested run does not take;
 			// from inside the outer tunnel the same echo walks the real one.
-			if outer == nil {
+			if innerProbe {
+				r.tunPing, r.measured = rtt, true
+			} else if outer == nil {
 				if hrtt, pok := pingHost(ip, timeout); pok {
 					r.epPing = hrtt
 				}
@@ -533,6 +554,13 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr, 
 	}
 	emit(barEndMsg{label: label, summary: "done"})
 
+	if run.kind == kindMASQUE && opts.plain && opts.noReport && pings == 0 {
+		if verifiedHandshake.Load() {
+			fmt.Fprintln(os.Stderr, "PINGNG_H3_CONNECTED")
+		} else {
+			fmt.Fprintln(os.Stderr, "PINGNG_H3_NO_SESSION")
+		}
+	}
 	emit(doneMsg{})
 	return phaseResult{run, results}, nil
 }

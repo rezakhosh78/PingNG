@@ -15,6 +15,35 @@ object WarpMasqueConfig {
     const val DEFAULT_ENDPOINT = "162.159.198.238"
     const val DEFAULT_PORT = 443
     const val DEFAULT_SNI = "grok.com"
+    const val H3_SNI = "consumer-masque.cloudflareclient.com"
+    const val H3_PRIMARY = "162.159.198.1"
+    const val H3_ENDPOINTS = "162.159.198.1,162.159.198.2,2606:4700:103::1,2606:4700:103::2,2606:4700:104::1,2606:4700:104::2"
+
+    fun endpointList(raw: String?, http2: Boolean?): String {
+        val value = raw.orEmpty().trim()
+        return if (value.isBlank() || value == DEFAULT_ENDPOINTS || value == LEGACY_DEFAULT_ENDPOINTS || value == H3_ENDPOINTS) {
+            if (http2 == false) H3_ENDPOINTS else DEFAULT_ENDPOINTS
+        } else value
+    }
+
+    fun h3Targets(raw: String?, ipv6: Boolean): String {
+        val addresses = endpointList(raw, false).split(Regex("""[,،;\s]+"""))
+            .filter { it.isNotBlank() }.map { token ->
+                when {
+                    token.startsWith("[") -> token.substringAfter('[').substringBefore(']')
+                    token.count { it == ':' } == 1 -> token.substringBefore(':')
+                    else -> token
+                }
+            }.filter { (':' in it) == ipv6 }.distinct()
+        // A single-family custom list still permits the other family's built-in peers.
+        return addresses.joinToString(",")
+    }
+
+    fun transportSni(value: String?, http2: Boolean?): String {
+        val name = normalizeSni(value)
+        return if (http2 == false && name == DEFAULT_SNI) H3_SNI else name
+    }
+
     private const val LEGACY_DEFAULT_SNI = "cloudflare.com"
     const val ENDPOINT_MODE_AUTO = "Auto"
     const val ENDPOINT_MODE_CUSTOM = "Custom"
@@ -63,14 +92,16 @@ object WarpMasqueConfig {
             profile.warpMasqueEndpointPort ?: DEFAULT_PORT,
         )
         val runtime = parseHostAndPort(profile.server, profile.serverPort?.toIntOrNull())
-        val default = EditorEndpoint(DEFAULT_ENDPOINT, DEFAULT_PORT)
+        val default = EditorEndpoint(if (profile.warpMasqueHttp2Enabled == false) H3_PRIMARY else DEFAULT_ENDPOINT, DEFAULT_PORT)
         val configuredCustom = configured?.takeUnless { it == default }
 
-        return if (shouldAutoScan(profile)) {
+        val chosen = if (shouldAutoScan(profile)) {
             selected ?: configuredCustom ?: runtime ?: configured ?: default
         } else {
             configuredCustom ?: selected ?: runtime ?: configured ?: default
         }
+        return if (profile.warpMasqueHttp2Enabled == false && chosen.host == DEFAULT_ENDPOINT &&
+            chosen.port == DEFAULT_PORT) default else chosen
     }
 
     private fun parseSelectedEndpoint(value: String?): EditorEndpoint? {

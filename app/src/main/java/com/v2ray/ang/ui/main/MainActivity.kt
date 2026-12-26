@@ -150,7 +150,7 @@ open class MainActivity : HelperBaseComponentActivity() {
                 }
                 AppConfig.MSG_MASQUE_REGISTRATION_FAILED -> {
                     mainViewModel.setServiceStartPending(false)
-                    toast("MASQUE/H2 registration failed")
+                    toast("MASQUE registration failed")
                 }
             }
         }
@@ -1123,15 +1123,15 @@ open class MainActivity : HelperBaseComponentActivity() {
                     applicationContext, guid, selected)) {
                 if (pendingMasqueRegistrationGuid == guid) return
                 pendingMasqueRegistrationGuid = guid
-                AwgEndpointScanState.begin(guid, "Obtaining MASQUE/H2 authorization…")
+                AwgEndpointScanState.begin(guid, "Obtaining MASQUE authorization…")
                 try {
                     LauncherManager.prepareMasqueRegistration(this, guid)
                 } catch (error: Throwable) {
                     pendingMasqueRegistrationGuid = null
                     AwgEndpointScanState.clear(guid)
                     mainViewModel.setServiceStartPending(false)
-                    PingNgDiagnostics.record("MASQUE/H2 registration service failed to start", error)
-                    toast("MASQUE/H2 registration failed")
+                    PingNgDiagnostics.record("MASQUE registration service failed to start", error)
+                    toast("MASQUE registration failed")
                 }
                 return
             }
@@ -1145,19 +1145,21 @@ open class MainActivity : HelperBaseComponentActivity() {
             warpEndpointTestJob = lifecycleScope.launch {
                 try {
                     val candidates = withContext(Dispatchers.IO) {
-                        EndpointScannerCli.scanMasqueH2Endpoints(
+                        EndpointScannerCli.scanMasqueEndpoints(
                             applicationContext,
                             guid,
                             WarpMasqueConfig.normalizeSni(selected.warpMasqueSni),
                             com.v2ray.ang.core.EndpointScanSettings.load(guid),
+                            selected.warpMasqueHttp2Enabled,
+                            selected.warpMasqueEndpointCandidates,
                         )
                     }
                     val endpoint = candidates.first().endpoint
                     val (host, port) = AmneziaWgFmt.splitEndpoint(endpoint)
                     val endpointHost = host?.takeIf(String::isNotBlank)
-                        ?: error("MASQUE/H2 endpoint scan returned an invalid host")
+                        ?: error("MASQUE endpoint scan returned an invalid host")
                     val endpointPort = port?.toIntOrNull()?.takeIf { it in 1..65535 }
-                        ?: error("MASQUE/H2 endpoint scan returned an invalid port")
+                        ?: error("MASQUE endpoint scan returned an invalid port")
                     val current = MmkvManager.decodeServerConfig(guid) ?: selected
                     MmkvManager.encodeServerConfig(guid, current.copy(
                         warpMasqueSelectedEndpoint = endpoint,
@@ -1177,10 +1179,11 @@ open class MainActivity : HelperBaseComponentActivity() {
                     mainViewModel.setServiceStartPending(false)
                     throw cancelled
                 } catch (error: Throwable) {
-                    AwgEndpointScanState.fail(guid, "MASQUE/H2 endpoint scan failed")
-                    PingNgDiagnostics.record("MASQUE/H2 endpoint scan failed", error)
+                    val reason = (error as? EndpointScannerCli.H3ScanFailure)?.message ?: "MASQUE endpoint scan failed"
+                    AwgEndpointScanState.fail(guid, reason)
+                    PingNgDiagnostics.record("MASQUE endpoint scan failed", error)
                     mainViewModel.setServiceStartPending(false)
-                    toast("MASQUE/H2 endpoint scan failed")
+                    toast(reason)
                 } finally {
                     warpEndpointTestJob = null
                 }

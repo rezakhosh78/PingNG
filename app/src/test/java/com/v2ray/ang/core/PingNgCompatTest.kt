@@ -405,6 +405,6 @@ class PingNgCompatTest {
         assertTrue(candidates.all { it.arguments.contains("--proto=tls") })
         assertTrue(candidates.any { it.arguments.contains("--split") })
         assertTrue(candidates.any { it.arguments.contains("--disorder") })
-        assertTrue(candidates.any { it.arguments.contains("--fake") })
+        assertTrue(candidates.none { it.method == PingNgCompat.METHOD_FAKE_SNI })
     }
 }

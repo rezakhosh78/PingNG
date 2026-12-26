@@ -73,7 +73,7 @@ class CoreProxyOnlyService : Service(), ServiceControl {
             startupJob = serviceScope.launch {
                 try {
                     val profile = MmkvManager.decodeServerConfig(guid)
-                        ?: error("MASQUE/H2 configuration was not found")
+                        ?: error("MASQUE configuration was not found")
                     WarpRegistrationProxy.prepareMasqueRegistration(
                         this@CoreProxyOnlyService, guid, profile,
                         WarpRegistrationProxy.normalizeSelection(profile.warpRegistrationProxyGuid))

@@ -106,6 +106,7 @@ object WarpMasqueBridge {
     @Synchronized
     fun startIfNeeded(context: Context, guid: String, profile: ProfileItem) {
         val current = activeProcess
+        val transport = MasqueTransport.from(profile.warpMasqueHttp2Enabled)
         val useNativeXray = WarpMasqueUtls.isEnabled(profile)
         WarpMasqueUtls.requireCompatible(profile)
         val requestedSignature = startupSignature(profile)
@@ -121,6 +122,7 @@ object WarpMasqueBridge {
         persistProfile(guid, profile)
 
         val configuredPrimary = profile.warpMasquePrimaryEndpoint?.trim().orEmpty()
+        val h3Auto = transport == MasqueTransport.H3 && WarpMasqueConfig.shouldAutoScan(profile)
         val primary = if (profile.warpMasqueScanPreparedOnce == true) {
             // The UI process already scanned this connection and displayed its
             // progress. Consume its persisted result without a second scan in
@@ -133,6 +135,9 @@ object WarpMasqueBridge {
             updateProfileEndpoint(profile, preparedEndpoint)
             persistProfile(guid, profile)
             preparedEndpoint
+        } else if (transport == MasqueTransport.H3 && !h3Auto) {
+            val manual = WarpMasqueConfig.editorEndpoint(profile)
+            Endpoint(manual.host, manual.port)
         } else if (!WarpMasqueConfig.shouldAutoScan(profile)) {
             val saved = profile.warpMasqueSelectedEndpoint?.trim().takeUnless { it.isNullOrBlank() }
             val configured = configuredPrimary.takeIf {
@@ -149,12 +154,12 @@ object WarpMasqueBridge {
             parseCandidates(configured ?: saved ?: WarpMasqueConfig.PRIMARY_ENDPOINT).firstOrNull()
                 ?: throw IllegalStateException("Invalid manual WARP MASQUE endpoint")
         } else {
-            val sni = WarpMasqueConfig.normalizeSni(profile.warpMasqueSni)
+            val sni = WarpMasqueConfig.transportSni(profile.warpMasqueSni, profile.warpMasqueHttp2Enabled)
             checkStartupActive()
-            LogUtil.i(AppConfig.TAG, "$TAG searching for an H2 endpoint")
+            LogUtil.i(AppConfig.TAG, "$TAG searching for a ${transport.group} endpoint")
             val scannedEndpoint = try {
                 val candidates = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
-                    EndpointScannerCli.scanMasqueH2Endpoints(context, guid, sni, EndpointScanSettings.load(guid))
+                    EndpointScannerCli.scanMasqueEndpoints(context, guid, sni, EndpointScanSettings.load(guid), profile.warpMasqueHttp2Enabled, profile.warpMasqueEndpointCandidates)
                 }
                 profile.awgEndpointCandidates = EndpointScannerCli.encodeCandidates(candidates)
                 candidates.first().endpoint.also {
@@ -162,8 +167,8 @@ object WarpMasqueBridge {
                 }
             } catch (error: Throwable) {
                 checkStartupActive()
-                AwgEndpointScanState.fail(guid, "MASQUE/H2 endpoint scan failed")
-                PingNgDiagnostics.record("MASQUE/H2 endpoint scan failed", error)
+                AwgEndpointScanState.fail(guid, "${transport.group} endpoint scan failed")
+                PingNgDiagnostics.record("${transport.group} endpoint scan failed", error)
                 throw error
             }
             checkStartupActive()
@@ -191,13 +196,30 @@ object WarpMasqueBridge {
         var lastFailure: Throwable? = null
         try {
             checkStartupActive()
-            LogUtil.i(AppConfig.TAG, "$TAG starting selected H2 endpoint " + primary.rendered)
+            LogUtil.i(AppConfig.TAG, "$TAG starting selected ${transport.group} endpoint " + primary.rendered)
             val started = startEndpoint(binary, configFile, runtimeDir, primary, profile)
             if (started != null && activate(started.process, guid, profile, primary)) return
-            lastFailure = IllegalStateException("selected endpoint failed the H2 data-plane check")
+            lastFailure = IllegalStateException("selected endpoint failed the ${transport.group} data-plane check")
         } catch (error: Throwable) {
             lastFailure = error
             LogUtil.w(AppConfig.TAG, "$TAG selected endpoint " + primary.rendered + " failed: " + error.message)
+        }
+
+        if (h3Auto) {
+            val backups = EndpointScannerCli.decodeCandidates(profile.awgEndpointCandidates)
+                .mapNotNull { parseCandidates(it.endpoint).firstOrNull() }
+                .distinctBy { it.rendered }.filter { it.rendered != primary.rendered }.take(2)
+            for (backup in backups) {
+                checkStartupActive()
+                try {
+                    val next = startEndpoint(binary, configFile, runtimeDir, backup, profile)
+                    if (next != null && activate(next.process, guid, profile, backup)) return
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    lastFailure = error
+                }
+            }
         }
 
         // Retry the same scanned endpoint directly if the Desync layer interferes with H2.
@@ -221,7 +243,7 @@ object WarpMasqueBridge {
 
         stop()
         throw IllegalStateException(
-            "WARP MASQUE could not establish an HTTP/2 tunnel" +
+            "WARP MASQUE could not establish a ${transport.label} tunnel" +
                 (lastFailure?.message?.let { ": $it" } ?: "")
         )
     }
@@ -374,7 +396,7 @@ object WarpMasqueBridge {
     ): StartedEndpoint? {
         val http2Enabled = profile.warpMasqueHttp2Enabled ?: true
         val listenPort = socksPort(profile)
-        val desyncProxy = if (routeThroughDesync && PingNgCompat.isNativeDesyncEnabled(profile)) {
+        val desyncProxy = if (http2Enabled && routeThroughDesync && PingNgCompat.isNativeDesyncEnabled(profile)) {
             WarpMasqueDesyncProxy.proxyUrlForEndpoint(endpoint.host, endpoint.port)
         } else null
         val upstreamProxy = desyncProxy
@@ -390,14 +412,14 @@ object WarpMasqueBridge {
             // manually entered endpoint port was silently ignored.
             "-P", endpoint.port.toString(),
         )
-        val configuredSni = WarpMasqueConfig.normalizeSni(profile.warpMasqueSni)
+        val configuredSni = WarpMasqueConfig.transportSni(profile.warpMasqueSni, profile.warpMasqueHttp2Enabled)
         profile.warpMasqueSni = configuredSni
         args += listOf("-s", configuredSni)
         val transportName = if (http2Enabled) "HTTP/2" else "HTTP/3"
         LogUtil.i(AppConfig.TAG, "$TAG starting $transportName with configured SNI $configuredSni")
         PingNgDiagnostics.record("$transportName MASQUE configured SNI: $configuredSni")
         dnsServers(profile).forEach { dns -> args += listOf("-d", dns) }
-        if (http2Enabled) args += "--http2"
+        args += MasqueTransport.from(http2Enabled).flags(endpoint.host)
         var process: Process? = null
         try {
             val builder = ProcessBuilder(args).directory(runtimeDir).redirectErrorStream(true)
@@ -425,9 +447,18 @@ object WarpMasqueBridge {
                 return null
             }
             checkStartupActive()
-            val warmupSocket = openWarmupSocks(profile, listenPort)
-            val ready = warmupSocket != null && waitForMasque(startedProcess, masqueConnected)
-            runCatching { warmupSocket?.close() }
+            val ready = openWarmupSocks(profile, listenPort)?.use { socket ->
+                if (http2Enabled) {
+                    waitForMasque(startedProcess, masqueConnected)
+                } else {
+                    // Confirm the inner TCP dial even when the core's log format changes.
+                    socket.soTimeout = 12_000
+                    val reply = ByteArray(4)
+                    readFully(socket.getInputStream(), reply)
+                    checkStartupActive()
+                    startedProcess.isAlive && reply[0].toInt() == 5 && reply[1].toInt() == 0
+                }
+            } == true
             if (!ready) {
                 destroyProcess(startedProcess)
                 return null
@@ -523,12 +554,11 @@ object WarpMasqueBridge {
 
     /**
      * The MASQUE core opens the connection lazily, after the first SOCKS request.
-     * Keep this request open while waiting for its real HTTP/2 handshake.
-     * We intentionally do not require the remote destination to answer: an
-     * endpoint is healthy once the MASQUE control/data path is established.
+     * The caller owns the socket after negotiation and checks the tunnel.
      */
-    private fun openWarmupSocks(profile: ProfileItem, port: Int): Socket? = runCatching {
-        Socket().also { socket ->
+    private fun openWarmupSocks(profile: ProfileItem, port: Int): Socket? {
+        val socket = Socket()
+        return try {
             socket.soTimeout = 2_000
             socket.connect(
                 InetSocketAddress(socksProbeHost(profile), port),
@@ -546,8 +576,13 @@ object WarpMasqueBridge {
             // Literal IP avoids a DNS dependency during endpoint selection.
             output.write(byteArrayOf(0x05, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0x01, 0xBB.toByte()))
             output.flush()
+            socket
+        } catch (error: Exception) {
+            runCatching { socket.close() }
+            LogUtil.w(AppConfig.TAG, "$TAG SOCKS warmup failed: ${error.message}")
+            null
         }
-    }.getOrNull()
+    }
 
     private fun readFully(input: java.io.InputStream, target: ByteArray) {
         var offset = 0

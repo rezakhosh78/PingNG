@@ -7,7 +7,7 @@ import com.v2ray.ang.ui.compose.FormDropdownField
 
 /** The visible WARP Core choice and the corresponding profile editor. */
 internal object WarpCoreNavigation {
-    const val MASQUE = "WARP MASQUE/H2"
+    const val MASQUE = "WARP MASQUE (H2 / H3)"
     const val WIREGUARD = "WARP WireGuard"
     const val PLUS = "WARP IN WARP"
     const val AMNEZIA = "WARP AmneziaWG"
