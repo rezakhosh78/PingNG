@@ -24,6 +24,7 @@ object CustomOutboundFmt {
 
     fun toOutbound(profile: ProfileItem): V2rayConfig.OutboundBean? {
         val raw = JsonUtil.parseString(profile.customOutboundJson) ?: return null
+        com.v2ray.ang.core.upgradeLegacyOutbound(raw)
         val protocol = raw.get("protocol")?.takeIf { it.isJsonPrimitive }?.asString ?: return null
         val bean = runCatching { JsonUtil.fromJson(raw.toString(), V2rayConfig.OutboundBean::class.java) }.getOrNull()
             ?: V2rayConfig.OutboundBean(protocol = protocol)

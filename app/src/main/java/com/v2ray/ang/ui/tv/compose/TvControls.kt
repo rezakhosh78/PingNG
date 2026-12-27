@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -145,7 +144,7 @@ internal fun TvTopBarSearchField(
                     .tvTextFieldEditorFocus(state),
                 readOnly = !state.isEditing,
                 singleLine = true,
-                textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
                 placeholder = {
                     Text(stringResource(R.string.menu_item_search), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
                 },

@@ -809,10 +809,10 @@ android {
         applicationId = "com.pingng.android"
         minSdk = 24
         targetSdk = 37
-        // Preserve ABI-specific version-code scheme and increment for Pi57.
-        versionCode = 783
-        // PingNG Pi57 targets official v2rayNG 2.4.9.
-        versionName = "v2.4.9-Pi57"
+        // Preserve ABI-specific version-code scheme and increment for Pi58.
+        versionCode = 784
+        // PingNG Pi58 targets official v2rayNG 2.4.9.
+        versionName = "v2.4.9-Pi58"
         // Keep the bundled native engine version observable without calling a
         // native diagnostic entry point during tunnel startup. Some older
         // extracted libwg-go.so builds can panic from awgVersion() itself.
@@ -1190,6 +1190,30 @@ dependencies {
 }
 
 // Release builds must contain actual Android executables, never renamed Linux cores.
+// Offline release pins. Never derive expected values from the binaries during a build.
+val dnsttReleasePins = mapOf(
+    "arm64-v8a" to "183c05ce4dc648cbe228b2f2a735ddb58e7dbf0c90a124a9d78e7a8544d07d67",
+    "armeabi-v7a" to "9c411bf95c2dc42b510339075c47c969fd7824a8bc628e4fcaa270478ce28504",
+    "x86_64" to "6e7f7ec41d2123fdb7b931b83569624016cd0cbf819fa93692787f569bbd8770",
+    "x86" to "d9bda9f72200c6a34648022b1f0f039b2d501532a5c74fc773e01d23bc3a9782",
+)
+
+val verifyDnsttIntegrity by tasks.registering {
+    val directory = layout.projectDirectory.dir("libs")
+    inputs.files(dnsttReleasePins.keys.map { directory.file("$it/libdnstt.so") })
+    doLast {
+        for ((abi, expected) in dnsttReleasePins) {
+            val core = directory.file("$abi/libdnstt.so").asFile
+            check(core.isFile && sha256Hex(core) == expected) {
+                "DNSTT integrity failure for $abi. Restore the reviewed Pi58 binary."
+            }
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "preBuild" || name == "check") dependsOn(verifyDnsttIntegrity)
+}
+
 val validateDnsTunnelCores by tasks.registering {
     doLast {
         val abis = (project.findProperty("ABI_FILTERS") as? String)?.split(';')

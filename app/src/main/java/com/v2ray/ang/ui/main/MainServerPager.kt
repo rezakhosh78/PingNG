@@ -1056,7 +1056,7 @@ fun ServerListItem(
             .fillMaxWidth()
             .padding(vertical = 3.dp)
             .clip(cardShape)
-            .background(cardBackground)
+            .toneGradient(cardBackground, if (isSelected) 0.90f else 0.97f)
             .then(
                 if (isSelected) {
                     Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, cardShape)

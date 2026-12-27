@@ -1152,6 +1152,7 @@ open class MainActivity : HelperBaseComponentActivity() {
                             com.v2ray.ang.core.EndpointScanSettings.load(guid),
                             selected.warpMasqueHttp2Enabled,
                             selected.warpMasqueEndpointCandidates,
+                            stunH3 = selected.warpMasqueStunH3 == true,
                         )
                     }
                     val endpoint = candidates.first().endpoint

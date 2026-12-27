@@ -2,7 +2,7 @@
     <color name="window_background_light">#FFFFFFFF</color>
     <color name="window_background_dark">#FF1C1B1F</color>
 
-    <style name="AppThemeBaseCommon" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="AppThemeBaseCommon" parent="PingNgBaseFont">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>

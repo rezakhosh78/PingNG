@@ -130,6 +130,7 @@ class WarpMasqueActivity : BaseServerActivity() {
         var http2Enabled by rememberSaveable {
             mutableStateOf(initialConfig.warpMasqueHttp2Enabled ?: true)
         }
+        var stunH3 by rememberSaveable { mutableStateOf(initialConfig.warpMasqueStunH3 == true) }
         val transport = MasqueTransport.from(http2Enabled)
         var utlsFingerprint by rememberSaveable {
             mutableStateOf(WarpMasqueUtls.normalize(initialConfig.warpMasqueUtlsFingerprint.takeIf { http2Enabled }))
@@ -184,6 +185,7 @@ class WarpMasqueActivity : BaseServerActivity() {
                 sni = WarpMasqueConfig.transportSni(imported.warpMasqueSni, imported.warpMasqueHttp2Enabled)
                 dns = imported.warpMasqueDns?.takeIf { it.isNotBlank() } ?: WarpMasqueConfig.DEFAULT_DNS
                 http2Enabled = imported.warpMasqueHttp2Enabled ?: true
+                stunH3 = imported.warpMasqueStunH3 == true
                 utlsFingerprint = WarpMasqueUtls.normalize(imported.warpMasqueUtlsFingerprint.takeIf { http2Enabled })
                 registrationProxyGuid = WarpRegistrationProxy.normalizeSelection(imported.warpRegistrationProxyGuid)
                 psiphon = imported.psiphonEnabled
@@ -238,6 +240,7 @@ class WarpMasqueActivity : BaseServerActivity() {
                                 sni = sni,
                                 dns = dns,
                                 http2Enabled = http2Enabled,
+                                stunH3 = stunH3,
                                 utlsFingerprint = utlsFingerprint,
                                 psiphon = psiphon,
                                 tor = tor,
@@ -306,6 +309,9 @@ class WarpMasqueActivity : BaseServerActivity() {
                     )
                 }
                 item {
+                    if (!http2Enabled) {
+                        EndpointOptionSwitch("STUN/H3", null, stunH3) { stunH3 = it }
+                    }
                     AutoScanEndpointSwitch(
                         checked = autoScanEndpoint,
                         onCheckedChange = { autoScanEndpoint = it },
@@ -331,6 +337,7 @@ class WarpMasqueActivity : BaseServerActivity() {
                                         scanOptions = scanOptions,
                                         http2Enabled = transport == MasqueTransport.H2,
                                         endpoints = endpoints,
+                                        stunH3 = stunH3,
                                     )
                                     scannedCandidates = EndpointScannerCli.encodeCandidates(found)
                                     val selectedEndpoint = found.first().endpoint
@@ -537,6 +544,7 @@ class WarpMasqueActivity : BaseServerActivity() {
                                     warpMasqueDeviceName = deviceName.trim(),
                                     warpMasqueSni = sni.trim(),
                                     warpMasqueHttp2Enabled = http2Enabled,
+                                    warpMasqueStunH3 = !http2Enabled && stunH3,
                                     warpMasqueUtlsFingerprint = utlsFingerprint.ifBlank { null },
                                     warpMasqueDns = dns.trim(),
                                     pingNgProfile = desyncProfile,
@@ -620,6 +628,7 @@ class WarpMasqueActivity : BaseServerActivity() {
         sni: String,
         dns: String,
         http2Enabled: Boolean,
+        stunH3: Boolean,
         utlsFingerprint: String,
         psiphon: Boolean,
         tor: Boolean,
@@ -687,6 +696,7 @@ class WarpMasqueActivity : BaseServerActivity() {
             this.warpMasqueSni = WarpMasqueConfig.transportSni(sni, http2Enabled)
             this.warpMasqueDns = dns.trim()
             this.warpMasqueHttp2Enabled = http2Enabled
+            this.warpMasqueStunH3 = !http2Enabled && stunH3
             this.warpMasqueUtlsFingerprint = normalizedUtls.ifBlank { null }
             this.finalMask = null
             this.warpMasqueSocksBind = this.warpMasqueSocksBind

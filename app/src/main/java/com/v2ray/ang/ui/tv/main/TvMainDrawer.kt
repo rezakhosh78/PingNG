@@ -202,7 +202,7 @@ private fun NavigationDrawerScope.TvMainDrawerContent(
                     selected = false,
                     onClick = { onNavigate(item) },
                     headlineContent = {
-                        TvText(stringResource(item.labelRes), modifier = Modifier.alpha(labelAlpha), maxLines = 1)
+                        TvText(stringResource(item.labelRes), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alpha(labelAlpha), maxLines = 1)
                     },
                     leadingContent = {
                         Icon(

@@ -158,7 +158,7 @@ private fun GroupTabItem(
                 .bringIntoViewRequester(bringIntoView)
                 .onSizeChanged { size = it }
                 .clip(CircleShape)
-                .background(tabColors.first)
+                .toneGradient(tabColors.first, if (selected) 0.72f else 0.95f)
                 .combinedClickable(
                     role = Role.Tab,
                     onClick = onClick,

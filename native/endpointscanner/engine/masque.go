@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	connectip "github.com/Diniboy1123/connect-ip-go"
@@ -99,6 +100,8 @@ var masqueAttempts = masqueDefaultAttempts
 // -masque-sni overrides this. The endpoint never matches the SNI anyway and the
 // peer is pinned by public key, so the name is free to be anything DPI lets
 // through - the MASQUE equivalent of the AmneziaWG init packet.
+var masqueStun bool
+var h3Rejected atomic.Bool
 var masqueSNI = masqueDefaultSNI
 
 // The MASQUE flow lives on its own API version with its own client headers, and
@@ -338,9 +341,10 @@ func renderMasqueConf(endpoint string, h2 bool) ([]byte, error) {
 // connection underneath it, exactly like IpcSet swaps the WireGuard peer.
 type masqueTunnel struct {
 	*ipStack
-	dev    tun.Device
-	tlsCfg *tls.Config
-	h2     bool
+	dev         tun.Device
+	tlsCfg      *tls.Config
+	h2          bool
+	initialSize uint16 // Set by the owning scan worker for this attempt.
 
 	mu   sync.Mutex
 	conn *connectip.Conn
@@ -462,10 +466,14 @@ func (t *masqueTunnel) handshake(ctx context.Context, endpoint string, timeout t
 	// CONNECT-IP request, and neither dialCtx nor HandshakeIdleTimeout ends that
 	// wait - measured, the dial returned after quic-go's own MaxIdleTimeout every
 	// time. Both are set anyway, one per stall.
-	udpConn, tr, conn, _, err := masqueclient.ConnectTunnel(dialCtx, t.tlsCfg,
-		&quic.Config{InitialPacketSize: 1350, EnableDatagrams: true, KeepAlivePeriod: masqueKeepalive, HandshakeIdleTimeout: timeout, MaxIdleTimeout: masqueIdleTimeout},
-		masqueConnectURI, remote, t.h2)
-	if err != nil || !dialDeadline.Stop() {
+	udpConn, tr, conn, _, err := masqueclient.ConnectTunnelWithOpener(dialCtx, t.tlsCfg,
+		&quic.Config{InitialPacketSize: t.initialSize, EnableDatagrams: true, KeepAlivePeriod: masqueKeepalive, HandshakeIdleTimeout: timeout, MaxIdleTimeout: masqueIdleTimeout},
+		masqueConnectURI, remote, t.h2, masqueStun && !t.h2)
+	stopped := dialDeadline.Stop()
+	if err != nil || !stopped {
+		if !t.h2 && err == masqueclient.ErrRegistrationRejected {
+			h3Rejected.Store(true)
+		}
 		cancelDial()
 		closeMasqueTransport(udpConn, tr, conn)
 		return false

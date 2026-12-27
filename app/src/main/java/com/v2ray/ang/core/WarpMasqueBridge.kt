@@ -159,7 +159,7 @@ object WarpMasqueBridge {
             LogUtil.i(AppConfig.TAG, "$TAG searching for a ${transport.group} endpoint")
             val scannedEndpoint = try {
                 val candidates = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
-                    EndpointScannerCli.scanMasqueEndpoints(context, guid, sni, EndpointScanSettings.load(guid), profile.warpMasqueHttp2Enabled, profile.warpMasqueEndpointCandidates)
+                    EndpointScannerCli.scanMasqueEndpoints(context, guid, sni, EndpointScanSettings.load(guid), profile.warpMasqueHttp2Enabled, profile.warpMasqueEndpointCandidates, stunH3 = profile.warpMasqueStunH3 == true)
                 }
                 profile.awgEndpointCandidates = EndpointScannerCli.encodeCandidates(candidates)
                 candidates.first().endpoint.also {
@@ -400,28 +400,33 @@ object WarpMasqueBridge {
             WarpMasqueDesyncProxy.proxyUrlForEndpoint(endpoint.host, endpoint.port)
         } else null
         val upstreamProxy = desyncProxy
-        patchEndpoint(configFile, endpoint, http2Enabled, upstreamProxy)
-        val args = mutableListOf(
-            binary.absolutePath,
-            "-c", configFile.absolutePath,
-            "socks",
-            "-b", socksBind(profile),
-            "-p", listenPort.toString(),
-            // The SOCKS listen port (-p) is different from the remote MASQUE
-            // endpoint port. Without -P the usque core defaults to 443, so a
-            // manually entered endpoint port was silently ignored.
-            "-P", endpoint.port.toString(),
-        )
-        val configuredSni = WarpMasqueConfig.transportSni(profile.warpMasqueSni, profile.warpMasqueHttp2Enabled)
-        profile.warpMasqueSni = configuredSni
-        args += listOf("-s", configuredSni)
-        val transportName = if (http2Enabled) "HTTP/2" else "HTTP/3"
-        LogUtil.i(AppConfig.TAG, "$TAG starting $transportName with configured SNI $configuredSni")
-        PingNgDiagnostics.record("$transportName MASQUE configured SNI: $configuredSni")
-        dnsServers(profile).forEach { dns -> args += listOf("-d", dns) }
-        args += MasqueTransport.from(http2Enabled).flags(endpoint.host)
+        val relay = if (!http2Enabled && profile.warpMasqueStunH3 == true) {
+            StunH3Relay(endpoint.host, endpoint.port)
+        } else null
         var process: Process? = null
+        var readyForUse = false
         try {
+            val target = relay?.let { Endpoint("127.0.0.1", it.localPort) } ?: endpoint
+            patchEndpoint(configFile, target, http2Enabled, upstreamProxy)
+            val args = mutableListOf(
+                binary.absolutePath,
+                "-c", configFile.absolutePath,
+                "socks",
+                "-b", socksBind(profile),
+                "-p", listenPort.toString(),
+                // The SOCKS listen port (-p) is different from the remote MASQUE
+                // endpoint port. Without -P the usque core defaults to 443, so a
+                // manually entered endpoint port was silently ignored.
+                "-P", target.port.toString(),
+            )
+            val configuredSni = WarpMasqueConfig.transportSni(profile.warpMasqueSni, profile.warpMasqueHttp2Enabled)
+            profile.warpMasqueSni = configuredSni
+            args += listOf("-s", configuredSni)
+            val transportName = if (http2Enabled) "HTTP/2" else "HTTP/3"
+            LogUtil.i(AppConfig.TAG, "$TAG starting $transportName with configured SNI $configuredSni")
+            PingNgDiagnostics.record("$transportName MASQUE configured SNI: $configuredSni")
+            dnsServers(profile).forEach { dns -> args += listOf("-d", dns) }
+            args += MasqueTransport.from(http2Enabled).flags(target.host)
             val builder = ProcessBuilder(args).directory(runtimeDir).redirectErrorStream(true)
             if (upstreamProxy != null) {
                 builder.environment().apply {
@@ -464,11 +469,18 @@ object WarpMasqueBridge {
                 return null
             }
             checkStartupActive()
+            if (relay != null) {
+                kotlin.concurrent.thread(isDaemon = true, name = "STUN-H3-cleanup") {
+                    try { startedProcess.waitFor() } finally { relay.close() }
+                }
+            }
+            readyForUse = true
             return StartedEndpoint(startedProcess, endpoint)
         } catch (error: Throwable) {
             process?.let(::destroyProcess)
             throw error
         } finally {
+            if (!readyForUse) relay?.close()
             startupProcess = null
         }
     }
@@ -509,6 +521,7 @@ object WarpMasqueBridge {
         profile.warpMasqueEndpointCandidates,
         profile.warpMasqueSni,
         profile.warpMasqueHttp2Enabled,
+        profile.warpMasqueStunH3,
         profile.warpMasqueUtlsFingerprint,
         profile.warpMasqueDeviceName,
         profile.warpMasqueDns,

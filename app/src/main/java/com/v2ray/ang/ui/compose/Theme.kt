@@ -130,8 +130,12 @@ private val AppShapes = Shapes(
 )
 
 private val PersianFontFamily = FontFamily(
-    Font(R.font.yekan_regular, FontWeight.Normal),
-    Font(R.font.yekan_bold, FontWeight.Bold),
+    Font(R.font.vazir_thin, FontWeight.Thin),
+    Font(R.font.vazir_light, FontWeight.Light),
+    Font(R.font.vazir_regular, FontWeight.Normal),
+    Font(R.font.vazir_medium, FontWeight.Medium),
+    Font(R.font.vazir_bold, FontWeight.Bold),
+    Font(R.font.vazir_black, FontWeight.Black),
 )
 
 private fun TextStyle.compactAppText(

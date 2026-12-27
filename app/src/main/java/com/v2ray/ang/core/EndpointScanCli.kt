@@ -119,6 +119,7 @@ object EndpointScannerCli {
     internal fun h3Failure(output: String): String = when {
         "no routable IPv6" in output -> "H3 requires a routable IPv6 address. Try IPv4."
         "PINGNG_H3_CONNECTED" in output -> "H3 connected, but the tunnel could not reach 1.1.1.1:443."
+        "PINGNG_H3_AUTH" in output -> "H3 registration rejected. Renew the MASQUE account and scan again."
         "PINGNG_H3_NO_SESSION" in output -> "No H3 session established. Check UDP access and MASQUE SNI."
         "MASQUE device" in output || "masque account" in output -> "Check MASQUE registration and interface addresses."
         "-target" in output -> "Check H3 scan addresses and CIDR prefixes."
@@ -285,6 +286,7 @@ object EndpointScannerCli {
         scanOptions: EndpointScanOptions,
         http2Enabled: Boolean?,
         endpoints: String? = null,
+        stunH3: Boolean = false,
         onProgress: suspend (String) -> Unit = {},
     ): List<EndpointCandidate> {
         val appContext = context.applicationContext
@@ -293,7 +295,8 @@ object EndpointScannerCli {
             endpoints, scanOptions.ipFamily == EndpointIpFamily.IPV6
         ) else ""
         val transport = MasqueTransport.from(http2Enabled)
-        val requestKey = sharedScanKey(transport.protocol, profileId, "$normalizedSni\u0000$scanOptions\u0000$targets")
+        val opener = transport == MasqueTransport.H3 && stunH3
+        val requestKey = sharedScanKey(transport.protocol, profileId, "$normalizedSni\u0000$scanOptions\u0000$targets\u0000$opener")
         return runSharedProtocolScan(
             context = appContext,
             requestKey = requestKey,
@@ -308,6 +311,7 @@ object EndpointScannerCli {
                 ensureMasqueAccount(binary, workDir, accountFile)
                 val extraArguments = buildList {
                     addAll(listOf("-masque-sni", normalizedSni))
+                    if (opener) add("-masque-stun")
                     if (targets.isNotEmpty()) addAll(listOf("-target", targets))
                 }
                 runProtocolScan(binary, workDir, accountFile, transport.protocol, extraArguments, scanOptions, report)

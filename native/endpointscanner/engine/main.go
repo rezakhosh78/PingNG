@@ -514,6 +514,9 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr, 
 	}
 	emit(portProbeBeginMsg{total: len(targets) * maxPorts})
 	var verifiedHandshake atomic.Bool
+	if run.kind == kindMASQUE {
+		h3Rejected.Store(false)
+	}
 	work := func(tn tunnel, i int) {
 		defer emit(probedMsg{})
 		ip := targets[i].ip
@@ -558,7 +561,11 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr, 
 		if verifiedHandshake.Load() {
 			fmt.Fprintln(os.Stderr, "PINGNG_H3_CONNECTED")
 		} else {
-			fmt.Fprintln(os.Stderr, "PINGNG_H3_NO_SESSION")
+			if h3Rejected.Load() {
+				fmt.Fprintln(os.Stderr, "PINGNG_H3_AUTH")
+			} else {
+				fmt.Fprintln(os.Stderr, "PINGNG_H3_NO_SESSION")
+			}
 		}
 	}
 	emit(doneMsg{})

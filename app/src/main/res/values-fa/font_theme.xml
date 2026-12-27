@@ -1,0 +1,6 @@
+<resources>
+    <style name="PingNgBaseFont" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="fontFamily">@font/vazir</item>
+        <item name="android:fontFamily">@font/vazir</item>
+    </style>
+</resources>

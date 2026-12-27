@@ -1,15 +1,15 @@
-name: Build and Release PingNG v2.4.9-Pi57
+name: Build and Release PingNG v2.4.9-Pi58
 
 on:
   push:
     tags:
-      - 'v2.4.9-Pi57'
+      - 'v2.4.9-Pi58'
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (for example v2.4.9-Pi57)'
+        description: 'Release tag (for example v2.4.9-Pi58)'
         required: true
-        default: 'v2.4.9-Pi57'
+        default: 'v2.4.9-Pi58'
         type: string
       source_ref:
         description: 'Branch or tag to build; leave empty to use the ref selected above'
@@ -279,6 +279,7 @@ jobs:
             "$zipalign" -c -P 4 -v 4 "$signed"
           done
 
+          python3 tools/verify_dnstt.py "$release_dir"
           sha256sum "$release_dir"/*.apk > "$release_dir/SHA256SUMS"
           find "$release_dir" -maxdepth 1 -type f -printf '%f\n' | sort
 

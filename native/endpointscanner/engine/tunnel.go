@@ -22,8 +22,8 @@ import (
 
 type ipStack struct {
 	verifiedHandshake *atomic.Bool // Shared per Android H3 scan.
-	tnet   *netstack.Net
-	client *http.Client
+	tnet              *netstack.Net
+	client            *http.Client
 }
 
 func newIPStack(local []netip.Addr, mtu int) (tun.Device, *ipStack, error) {
@@ -158,6 +158,14 @@ func tunnelProbe(ctx context.Context, t tunnel, target probeTarget, timeout time
 		for attempt := 0; attempt < max(t.attempts(), 1); attempt++ {
 			if ctx.Err() != nil {
 				return metaResult{}, endpoint, false, 0, 0, false
+			}
+			// Start with WarpScout's quic-go default. Try the QUIC minimum
+			// on a retry for links with less headroom for UDP encapsulation.
+			if m, ok := t.(*masqueTunnel); ok && !m.h2 {
+				m.initialSize = 0
+				if attempt%2 == 1 {
+					m.initialSize = 1200
+				}
 			}
 			if tr, rtt, loss, torn, ok = probeEndpoint(ctx, t, endpoint, timeout, pings, wantMeta); ok {
 				onPortChecked()

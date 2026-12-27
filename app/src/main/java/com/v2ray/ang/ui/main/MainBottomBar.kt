@@ -71,19 +71,16 @@ fun MainBottomBar(
     val colors = MaterialTheme.colorScheme
     val actionLabel = stringResource(if (isRunning) R.string.acc_stop else R.string.acc_start)
     val isDarkTheme = colors.surface.luminance() < 0.5f
-    val barColor = colors.secondaryContainer
-    val barContentColor = colors.onSecondaryContainer
+    val barColor = if (isDarkTheme) colors.secondaryContainer else colors.secondary
+    val barContentColor = if (isDarkTheme) colors.onSecondaryContainer else Color.White
     val barShape = RoundedCornerShape(26.dp)
     val barElevationColor = if (isDarkTheme) {
         colors.primary.copy(alpha = 0.48f)
     } else {
         colors.primary.copy(alpha = 0.38f)
     }
-    // Keep the circular controls on the deep accent tone in both themes. The
-    // light status bar remains light; only the connect/disconnect controls use
-    // the darker, hue-preserving theme accent.
-    val actionButtonColor = if (isDarkTheme) colors.primaryContainer else colors.primary.deeperAccent()
-    val actionIconColor = if (isDarkTheme) colors.onPrimaryContainer else colors.onPrimary
+    val actionButtonColor = if (isDarkTheme) colors.primaryContainer else colors.primary
+    val actionIconColor = if (isDarkTheme) colors.onPrimaryContainer else Color.White
     val actionBorderColor = colors.outlineVariant
     val actionElevationColor = colors.primary.copy(alpha = if (isDarkTheme) 0.56f else 0.46f)
     val statusColor = when {
@@ -150,7 +147,7 @@ fun MainBottomBar(
                     spotColor = barElevationColor,
                 ),
             shape = barShape,
-            color = barColor,
+            color = if (isDarkTheme) barColor else Color.Transparent,
             contentColor = barContentColor,
             tonalElevation = 6.dp,
             shadowElevation = 0.dp,
@@ -159,6 +156,7 @@ fun MainBottomBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isDarkTheme) Modifier else Modifier.toneGradient(barColor, 0.62f))
                         .clickable(onClick = { onAction(MainAction.TestCurrentServer) })
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +192,15 @@ fun MainBottomBar(
     }
 }
 
-private fun Color.deeperAccent(factor: Float = 0.76f): Color = Color(
+@Composable
+internal fun Modifier.toneGradient(base: Color, end: Float): Modifier {
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) return background(base)
+    return background(androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(base, base.deeperAccent(end))
+    ))
+}
+
+private fun Color.deeperAccent(factor: Float): Color = Color(
     red = red * factor,
     green = green * factor,
     blue = blue * factor,
@@ -223,7 +229,7 @@ private fun ConnectionActionButton(
                 spotColor = actionElevationColor,
             )
             .clip(CircleShape)
-            .background(actionButtonColor)
+            .toneGradient(actionButtonColor, 0.64f)
             .border(1.dp, actionBorderColor, CircleShape)
             .clickable(role = Role.Button, onClick = onAction)
             .semantics { contentDescription = actionLabel },

@@ -111,6 +111,10 @@ object CoreConfigManager {
 
         val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
 
+        json["outbounds"]?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { outbound ->
+            if (outbound.isJsonObject) upgradeLegacyOutbound(outbound.asJsonObject)
+        }
+
         // Keep counters enabled for Default's cumulative usage even when speed text is hidden.
         ensureOutboundTrafficStats(json)
 

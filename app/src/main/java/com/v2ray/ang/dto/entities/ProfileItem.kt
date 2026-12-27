@@ -179,6 +179,7 @@ data class ProfileItem(
     var warpMasqueEndpointMode: String? = null,
     var warpMasqueSni: String? = null,
     var warpMasqueHttp2Enabled: Boolean? = null,
+    var warpMasqueStunH3: Boolean? = null,
     /** Xray uTLS fingerprint for native WARP MASQUE/H2; null keeps the legacy usque core. */
     var warpMasqueUtlsFingerprint: String? = null,
     var warpMasqueSocksBind: String? = null,
