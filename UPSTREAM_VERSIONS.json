@@ -1,0 +1,301 @@
+{
+  "upstream": "https://github.com/2dust/v2rayNG.git",
+  "base_tag": "2.3.15",
+  "base_commit": "57907cf354d9769200ed4717b4430d605abe0952",
+  "target_tag": "2.4.9",
+  "target_commit": "49a17b3da81381fd7e22a23617f71a6bb4988831",
+  "pingng_version": "v2.4.9-Pi58",
+  "pingng_version_code": 784,
+  "android_min_sdk": 24,
+  "PingNG_OpenVPN_and_calendar": {
+    "credential_storage": "OpenVPN username, password, and private-key passphrase remain separate from auth-user-pass and are stored per profile with Android Keystore AES-GCM encryption.",
+    "optional_client_certificate": "Profiles without an embedded client identity offer Continue without a certificate or Android KeyChain selection; selected aliases are saved per profile and Continue applies to that connection attempt.",
+    "inline_auth_user_pass": "When an OpenVPN profile contains an inline auth-user-pass block, move its username and password into the app credential fields and normalize the core config to a bare auth-user-pass directive.",
+    "calendar_mode": {
+      "preference": "Calendar Mode",
+      "default": "jalali",
+      "options": [
+        "jalali",
+        "gregorian"
+      ],
+      "scope": "Subscription expiry date below the traffic graph"
+    }
+  },
+  "PingNG_runtime_fixes": {
+    "notification_connected_requires": [
+      "The core runtime is active.",
+      "The Android VPN interface is established for VPN mode.",
+      "Psiphon egress is verified or the Tor circuit is connected when enabled."
+    ],
+    "stale_notification_updates": "Speed notification updates are invalidated by a per-session generation when the notification is replaced or canceled.",
+    "vpn_service_scope": "A canceled service coroutine scope is recreated before a later start on the reused Service instance.",
+    "warp_key_registration_modes": {
+      "Direct": "Try Cloudflare registration directly first; if it fails, force endpointscanner to register through its temporary WARP tunnel.",
+      "Tunnel": "Skip direct API registration and force endpointscanner to register through its temporary WARP tunnel; MASQUE profiles require a MASQUE device registration in the scanner result.",
+      "legacy_migration": "Old Auto selections migrate to Direct; the removed bundled Proxy-1 selection migrates to Tunnel.",
+      "coverage": [
+        "WireGuard WARP",
+        "AmneziaWG WARP",
+        "WARP Plus",
+        "MASQUE/H2"
+      ]
+    },
+    "device_validation": "Not run; Android device validation is required for service lifecycle and notification behavior."
+  },
+  "Soar": {
+    "source": "https://github.com/getlantern/soar",
+    "source_commit": "2a113bf20907a305c6bfb4b0f49141a88a10b5ce",
+    "license": "Apache-2.0",
+    "binary_built_during_gradle_packaging": true,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "build_toolchain": "Go 1.26.3 and Android NDK 30.0.14904198",
+    "source_version": "v0.2.6"
+  },
+  "AndroidLibXrayLite": {
+    "repository": "https://github.com/2dust/AndroidLibXrayLite",
+    "commit": "00e805b705cbdb1bd935450e62bdf56558241e3c",
+    "release": "v2rayNG 2.4.9 submodule",
+    "binary_bundled": true,
+    "reference_release": "v2rayNG 2.4.9 / Xray-core v26.12.22",
+    "xray_core_repository": "https://github.com/patterniha/xray-core",
+    "xray_core_version": "v0.0.0-20261222204406-9af0f0cd3a00",
+    "supports_serverless_finalmask": [
+      "merge"
+    ],
+    "sha256": "5e1ae43cbf29530536738f3e75a5395ce8d380bdcd28c279d128e154efba7d0e",
+    "android_api_level": 24,
+    "build_command": "gomobile bind -v -androidapi 24 -trimpath -ldflags=\"-s -w -buildid= -checklinkname=0\" ./",
+    "artifact": "app/libs/libv2ray.aar",
+    "build_go_version": "1.27.3 or newer",
+    "build_gomobile_version": "v0.0.0-20261011034528-197770444867",
+    "build_android_ndk": "29.0.14206865",
+    "upstream_xray_version": "v26.12.22",
+    "fork_version": "v26.12.22",
+    "compatibility_note": "Actual fork source has merge; no standalone oob finalmask loader in either checked fork version. PingNG native OOB tooling unchanged.",
+    "xray_core_commit": "9af0f0cd3a00fc0347746b5e0a0f3e4282d27cc8",
+    "xray_core_source": "https://github.com/patterniha/xray-core",
+    "binary_status": "Rebuilt for API 24, all four ABIs",
+    "build_notes": "Build script overrides github.com/xtls/xray-core with the patterniha fork commit containing upstream Xray v26.12.22 plus fork-specific patches.",
+    "target_xray_core_version": "v26.12.22",
+    "target_xray_core_version_source": "common/version/version.go at patterniha/xray-core commit 9af0f0cd3a00fc0347746b5e0a0f3e4282d27cc8",
+    "target_xray_core_commit": "9af0f0cd3a00fc0347746b5e0a0f3e4282d27cc8",
+    "build_version_verification": "native/xray/build-android.sh checks the exact pinned module and common/version/version.go before producing AAR",
+    "runtime_version_log": "Engine.java logs app/src/main/assets/xray-core-build-info.txt; this marker is created only after the pinned AAR passes the v26.12.22 source-version and ABI checks",
+    "gradle_gate_fix": "verifyPinnedXrayAar checks marker existence in doLast so missing marker produces an actionable error, not Gradle missing-input validation"
+  },
+  "AmneziaWG": {
+    "android_release": "v3.1.20260814",
+    "android_commit": "5c16489",
+    "engine_source": "https://github.com/amnezia-vpn/amneziawg-go",
+    "engine_license": "MIT",
+    "native_asset_source": "https://github.com/amnezia-vpn/amneziawg-android/releases",
+    "binary_bundled": true,
+    "build_action": "Bundled patched native libraries; rebuild with native/amneziawg/build-android.sh",
+    "engine_tag": "v3.1.20260828",
+    "native_build_id": "PingNG-AWG-FIX14-SYMBOL-ISOLATION-20261004",
+    "process": ":AmneziaWG",
+    "abis": {
+      "arm64-v8a": {
+        "sha256": "eeaa049fb1fcee2d87538dfa1d2e411ae0dc8a72d3a425e5e0328558ad69dfb7",
+        "built_with": "Go 1.25.0, Android NDK r26c, API 21, c-shared, private cgo symbols"
+      },
+      "armeabi-v7a": {
+        "sha256": "23519119aeab40644fe4bd30a1f0cb98f5fcc90e75c97150184b5ea7a9a3a614",
+        "built_with": "Go 1.25.0, Android NDK r26c, API 21, c-shared, private cgo symbols"
+      },
+      "x86": {
+        "sha256": "9acf3f35a8247a3d44f5b2ff318eb2db5f4a09ef76ea14b237ad56261e887147",
+        "built_with": "Go 1.25.0, Android NDK r26c, API 21, c-shared, private cgo symbols"
+      },
+      "x86_64": {
+        "sha256": "d76d3e79e5fc292cfaced8ea9a853b42de8c05abb9f204dcb1132bfdc5b79763",
+        "built_with": "Go 1.25.0, Android NDK r26c, API 21, c-shared, private cgo symbols"
+      }
+    },
+    "android_wrapper_base_release": "v3.1.20260814"
+  },
+  "hev_socks5_tunnel": {
+    "commit": "107a5083cb33d729a476c8282745dfc2f12e48e2",
+    "integration": "upstream delta from d9dca26c7ad0e494492244f0309e80ee583e739e merged into PingNG vendored sources; Android JNI package defines and standalone root build settings retained",
+    "submodules": {
+      "hev_socks5_core": "9f1cf0bfca0c003dd0cf0fbdcf6912a2b46a8d05",
+      "hev_task_system": "b2f2250371c1bd436a42f3c380ee46d4ac3bada8",
+      "lwip": "e6d5fc6cdc7c2ab379ffffd13dfdc99fb826a86c",
+      "yaml": "94441ec8777eb319936735a58b376963d09c73d4"
+    }
+  },
+  "lwip": {
+    "commit": "e6d5fc6cdc7c2ab379ffffd13dfdc99fb826a86c"
+  },
+  "gradle": "9.8.2",
+  "ndk": "30.0.14904198",
+  "android_validation": "Pi56 API24 Xray AAR built successfully for four ABIs, javap public libv2ray APIs unchanged, old geo assets match byte-for-byte. Android app compilation attempted; AGP 9.2.1 could not be resolved. No APK/device test.",
+  "ndk_upstream": "30.0.16248370",
+  "ndk_override_reason": "User requested NDK version 30.0.14904198",
+  "agp": "9.2.1",
+  "agp_override_reason": "Set to 9.2.1, the latest AGP version supported by the user’s Android Studio",
+  "DNSTT": {
+    "source": "https://www.bamsoftware.com/git/dnstt",
+    "commit": "0c5c52a57d899c05428c116898941761a2ed83c2",
+    "upstream": "https://www.bamsoftware.com/software/dnstt/",
+    "binary_bundled": true,
+    "abis": {
+      "arm64-v8a": {
+        "sha256": "183c05ce4dc648cbe228b2f2a735ddb58e7dbf0c90a124a9d78e7a8544d07d67",
+        "built_with": "Go 1.26.3, NDK r28c (28.2.13676358), Android API 24"
+      },
+      "armeabi-v7a": {
+        "sha256": "9c411bf95c2dc42b510339075c47c969fd7824a8bc628e4fcaa270478ce28504",
+        "built_with": "Go 1.26.3, NDK r28c (28.2.13676358), Android API 24"
+      },
+      "x86_64": {
+        "sha256": "6e7f7ec41d2123fdb7b931b83569624016cd0cbf819fa93692787f569bbd8770",
+        "built_with": "Go 1.26.3, NDK r28c (28.2.13676358), Android API 24"
+      },
+      "x86": {
+        "sha256": "d9bda9f72200c6a34648022b1f0f039b2d501532a5c74fc773e01d23bc3a9782",
+        "built_with": "Go 1.26.3, NDK r28c (28.2.13676358), Android API 24"
+      }
+    },
+    "update_note": "Official client with Pi58 temporary network read retry and refreshed Go dependencies. See native/dnstt and DNSTT-REVIEW.md.",
+    "version": "v1.20260501.0",
+    "module_sum": "h1:8i4tQWwBCrhsn6+c8fpjSIyaa+u0MOvdOa1FIxNOz6M="
+  },
+  "MasterDnsVPN": {
+    "release": "v2026.06.13.234407-7de2476",
+    "commit": "7de2476",
+    "binary_bundled": true,
+    "abis": {
+      "arm64-v8a": {
+        "sha256": "0385a48f850175fd438e4487d106fa9e088b939d4ab26507cbe2afb4d7f69497",
+        "release_asset": "MasterDnsVPN_Client_Termux_ARM64.tar.gz",
+        "built_from_commit": "7de2476 + PingNG Fast cache patch",
+        "built_with": "Go 1.25.0 and Android NDK r30 beta 1 clang, API 21"
+      },
+      "armeabi-v7a": {
+        "sha256": "a27ea570fa2ad821c18edd526d9152ff8362d8e8d9bd0d1ac20d1dec89671acf",
+        "release_asset": "MasterDnsVPN_Client_Termux_ARMV7.tar.gz",
+        "built_from_commit": "7de2476 + PingNG Fast cache patch",
+        "built_with": "Go 1.25.0 and Android NDK r30 beta 1 clang, API 21"
+      },
+      "x86_64": {
+        "sha256": "10a3a6073266efc80ae3f312f58af7eb5c7c796e97b8bac5d3ac0df8bdf91d3e",
+        "built_from_commit": "7de2476 + PingNG Fast cache patch",
+        "source": "https://github.com/masterking32/MasterDnsVPN",
+        "target": "android/amd64",
+        "cgo_enabled": true,
+        "built_with": "Go 1.25.0 and Android NDK r30 beta 1 clang, API 21"
+      },
+      "x86": {
+        "sha256": "ff48942e305f0b6fc4dad6f48878043caf5eff88c5aaaa209759384221c8f900",
+        "built_from_commit": "7de2476 + PingNG Fast cache patch",
+        "source": "https://github.com/masterking32/MasterDnsVPN",
+        "target": "android/386",
+        "cgo_enabled": true,
+        "built_with": "Go 1.25.0 and Android NDK r30 beta 1 clang, API 21"
+      }
+    },
+    "custom_patch": "patches/masterdns-fast-cache.patch",
+    "custom_patch_test": "patches/masterdns-fast-cache-test.go",
+    "update_note": "PingNG Fast mode restores saved per-resolver MTUs and skips the initial MTU scan; default full scan remains when Fast is disabled."
+  },
+  "usque_masque_core": {
+    "source": "https://github.com/Diniboy1123/usque",
+    "source_commit": "6aa03fc97d12848dce34eedbd187fb1077b5d1ea",
+    "upstream_release": "v4.2.1",
+    "binary_bundled": true,
+    "purpose": "WARP MASQUE over HTTP/2",
+    "abis": {
+      "arm64-v8a": {
+        "sha256": "6c6c47ca3a0dcc5f0d6df75c703476fa9aa18e692015d3236dd11751a6ad16ce",
+        "built_with": "Go 1.26.3, Android, ARM64, CGO_ENABLED=0",
+        "source_revision_verified_from_binary": "6aa03fc97d12848dce34eedbd187fb1077b5d1ea"
+      },
+      "armeabi-v7a": {
+        "sha256": "254e0c0a2f9f0b5c364e006d507c49653cede1702bd3e6acfda0beb927cfe59a",
+        "built_with": "Go 1.26.3, Android NDK r26c, Android API 24, GOARCH=arm GOARM=7 CGO_ENABLED=1",
+        "elf": "32-bit ARMv7 Android PIE executable"
+      }
+    },
+    "update_note": "Added the official v4.2.1 usque MASQUE/HTTP2 core for armeabi-v7a; this source archive matches the ARM64 core revision and is built for the Android system linker.",
+    "source_archive": "https://github.com/Diniboy1123/usque/archive/refs/tags/v4.2.1.tar.gz"
+  },
+  "upstream_changes": [
+    "Official v2rayNG version advanced from 2.3.13 to 2.3.15; PingNG Pi55 applies relevant DNS, WireGuard, Hysteria2, and root-LAN fixes while retaining PingNG-specific integrations.",
+    "OpenVPN profiles without embedded client credentials now offer continuing without a certificate or selecting one from Android KeyChain.",
+    "WARP MASQUE/H2 adds selectable Chrome, Firefox, Safari, iOS, Android, Edge, 360, QQ, random, and randomized uTLS fingerprints through Xray's native MASQUE outbound; Firefox is pinned to the bundled HelloFirefox_120 compatibility profile because Xray's Firefox Auto profile is stale. Go TLS keeps the existing usque path, and Psiphon/Tor profiles remain on that path.",
+    "Protocol badge text is color-coded by protocol part and arranged in a fixed physical order: protocol, ping, separator, then optional proxy-layer badges.",
+    "PingNG Pi55 uses the pinned AndroidLibXrayLite v26.11.1 / Xray-core fork required by ServerLess v57 FinalMask types `merge` and `oob`, rebuilt with Android API 24 and bundled in the source archive.",
+    "OkHttp advanced to 5.5.1 to match upstream v2.3.15.",
+    "The compact v2rayNG 2.3.13 subscription group pills and count badges were adapted to PingNG group state.",
+    "Subscription editors can store an editable per-subscription Announcement override; it takes priority over provider notices and survives subscription refreshes.",
+    "Subscription editors now display Worker/Pages and bundled ServerLess announcement defaults, persist every manual announcement edit, and refresh the main group notice when returning from the editor.",
+    "Configuration protocol and ping values are rendered as adjacent theme-aware chips; successful ping chips are green and -1 failures are red in light and dark themes.",
+    "Configuration cards use the same 12dp side margins as group notices and traffic metadata; their badges have translucent fills and subtle outlines, and group counts appear in circular bubbles.",
+    "Main-screen subscription groups, selected and idle config cards, and the bottom connection bar now use Material color-scheme surfaces and dynamic colors; config-row content positions are preserved and no global-ping button is placed in the bottom bar.",
+    "The bottom connection bar floats above the scrolling cards; its right action has a theme-colored idle dot, a slowly pulsing green connected dot, or a slowly pulsing red disconnected dot when a profile is selected.",
+    "The light-theme bottom status surface stays bright while the connect/disconnect icon uses the dynamic primary accent instead of near-black; both the bar and circular action use stronger raised shadows in light and dark themes.",
+    "OpenVPN persists the user's certificate or continue-without-certificate choice on first selection and bypasses the certificate prompt on later connections.",
+    "WARP MASQUE/H2 uTLS helper text is hidden, the traffic meter is slightly thicker, and the main menu icon has green, white, and red lines.",
+    "WARP MASQUE/H2 defaults to cloudflare.com only when SNI is blank; all nonblank custom values, including hcaptcha.com, are preserved and passed to the core.",
+    "PingNG Pi51 saves Fake SNI edits as they are typed, accepts comma-separated SNI lists, and cycles through them for successive fake packets.",
+    "Desync profile editors expose a versioned Desync Json field for all supported profile screens; each valid JSON edit immediately updates the native profile and arguments without a separate Apply JSON action. VLESS and Trojan append a URL-safe compressed `pngd` query parameter, and VMess appends it after its existing base64 payload without changing the payload format. Older `png` and `pngargs` links remain importable.",
+    "Upstream subscription response-header parsing is integrated into PingNG subscription metadata; the existing PingNG graph and traffic cards remain unchanged.",
+    "Standalone MasterDNS, Desync, DNSTT, WARP MASQUE, Psiphon, and Tor sources, native binaries, and assets are unchanged; PingNG-specific adapters remain in place. No status-bar or traffic-graph files were changed."
+  ],
+  "pingng_endpoint_scanner": {
+    "implementation": "WARPSCOUT CLI v0.16.1 as a separate Android process; original PingNG progress-event adapter retained",
+    "upstream": "Third-party MIT scanner by Nikita S.; adapted for PingNG",
+    "license": "MIT; app/src/main/assets/ENDPOINT_SCANNER_LICENSE.txt",
+    "source": "native/endpointscanner/engine",
+    "standalone_binary_bundled": true,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "pingng_registration_options": [
+      "-force-tunnel skips direct API registration and forces the temporary WARP tunnel route.",
+      "-require-masque makes scanner registration fail unless it returns MASQUE credentials."
+    ],
+    "binary_origin": "Generated from native/endpointscanner/engine during Gradle packaging; source includes PingNG force-tunnel and required-MASQUE registration flags."
+  },
+  "Pi56_changes": [
+    "Updated AndroidLibXrayLite fork to 26.11.12 containing upstream Xray-core v26.11.9 plus six fork commits; preserved API 24 and all four ABIs.",
+    "Migrated generated Hysteria2 port hopping to UDP finalmask and added Gecko import/export.",
+    "Xdrive nonvisual URI/config support with required mux; original UI layout/resources retained.",
+    "DNS whitespace handling, WireGuard finalmask import/export, query parsing, TLS fingerprint request validation and secure subscription redirect handling.",
+    "Root-mode DNS rewriting limited to marked packets and correctly handles IPv6."
+  ],
+  "Pi56_settings_revision": {
+    "warp_masque_default_sni": "grok.com",
+    "legacy_sni": "cloudflare.com",
+    "settings_groups": 11,
+    "settings_controls_preserved": 61,
+    "validation": "Kotlin SNI smoke test passed 9 cases; XML and settings control comparison passed; full Gradle test blocked at AGP resolution."
+  },
+  "Pi56_upstream_integration_revision": {
+    "target": "2.4.5",
+    "mode": "functional adaptation preserving PingNG UI and dedicated native engines",
+    "validation": "Kotlin syntax & isolated smoke; Go config smoke; XML checks; full Gradle blocked at AGP 9.2.1",
+    "not_fully_verified": [
+      "all Android runtime regression interactions",
+      "upstream exact parity",
+      "dependency/CI/HEV upgrades"
+    ]
+  },
+  "Pi56_android_tv_revision": {
+    "target": "2.4.5",
+    "tv_material": "1.1.0",
+    "tv_ui": "upstream D-pad focus, drawer, main screen, dialogs, settings, and reorder; adapted to shared PingNG activity and settings",
+    "mobile_ui": "unchanged MainScreen, SettingsActivity and native libraries",
+    "validation": "Follow-up fix maps TV locate action to PingNG LocateTarget groupId/itemPosition and navigates to the target group; Kotlin PSI syntax passed. Android compile not rerun successfully in this environment because AGP 9.2.1 could not resolve offline; user Windows build log supplied the original compiler error. No APK/device validation.",
+    "locate_fix": "TV selected-profile navigation uses PingNG LocateTarget groupId/groupIndex/itemPosition, switches groups, clears active filter, scrolls to itemPosition, and consumes the locate request."
+  }
+}
